@@ -1,0 +1,173 @@
+name: Send GitHub release to CurseForge
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub release tag to validate without uploading
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: curseforge-release-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate release and submit approved package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import re
+          import stat
+          import subprocess
+          import tempfile
+          import urllib.error
+          import urllib.request
+          import zipfile
+
+          REPOS = {
+              "lostintheastral2018/questing-gate": (1800997, "QuestingGate", "Questing Gate", (2, 1, 26), "questing-gate"),
+              "lostintheastral2018/guild-gate": (1802778, "GuildWaystation", "Guild Gate", (0, 1, 17), "guild-gate"),
+          }
+          GAME_VERSION = "1.60.1"
+          FOREVER_TYPE = 88568
+          TAG = re.compile(r"v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})")
+          CF_BASE = "https://wow.curseforge.com"
+          MAX_ZIP = 30 * 1024 * 1024
+          MAX_UNPACKED = 100 * 1024 * 1024
+
+          def require(ok, message):
+              if not ok:
+                  raise SystemExit(message)
+
+          def local_zip(path, folder, version):
+              with zipfile.ZipFile(path) as zipf:
+                  entries = zipf.infolist()
+                  require(0 < len(entries) <= 4000 and sum(x.file_size for x in entries) <= MAX_UNPACKED,
+                          "ZIP is empty, too large once extracted, or has too many entries.")
+                  require(len({x.filename.casefold() for x in entries}) == len(entries), "ZIP has duplicate paths.")
+                  for entry in entries:
+                      name = PurePosixPath(entry.filename)
+                      require(name.parts and name.parts[0] == folder and ".." not in name.parts
+                              and "\\" not in entry.filename and not stat.S_ISLNK(entry.external_attr >> 16),
+                              "ZIP contains an unexpected path or link.")
+                  require(zipf.testzip() is None, "ZIP failed its integrity check.")
+                  toc = zipf.read(f"{folder}/{folder}_Forever.toc").decode("utf-8-sig")
+                  require(re.search(r"(?m)^##\s+Version:\s*" + re.escape(version) + r"\s*$", toc),
+                          "The add-on manifest version does not match the release tag.")
+                  require(re.search(r"(?m)^##\s+Interface:\s*16001(?:\s|,|$)", toc),
+                          "The add-on manifest is not for WoW Forever 1.60.1.")
+                  for line in toc.splitlines():
+                      line = line.strip().replace("\\", "/")
+                      if line and not line.startswith("#") and line.lower().endswith((".lua", ".xml")):
+                          zipf.getinfo(f"{folder}/{line}")
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+
+          def call_cf(path, token, data=None, content_type=None):
+              headers = {"X-Api-Token": token, "Accept": "application/json"}
+              if content_type:
+                  headers["Content-Type"] = content_type
+              req = urllib.request.Request(CF_BASE + path, data=data, headers=headers)
+              try:
+                  with urllib.request.build_opener(NoRedirect()).open(req, timeout=40) as response:
+                      return json.load(response)
+              except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+                  status = getattr(exc, "code", "unavailable")
+                  action = "upload" if data is not None else "game-version lookup"
+                  raise SystemExit(f"CurseForge {action} failed ({status}). Check the author dashboard before a retry.") from None
+
+          def main():
+              repo = os.environ["GITHUB_REPOSITORY"]
+              require(repo.lower() in REPOS, "Unrecognized repository; no upload attempted.")
+              project, folder, title, baseline, slug = REPOS[repo.lower()]
+              event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+              dry = os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+              if not dry:
+                  require(event.get("action") == "published", "Not a published release event.")
+              tag = event["inputs"]["tag"] if dry else event["release"]["tag_name"]
+              match = TAG.fullmatch(tag)
+              if not match and not dry:
+                  print("Skipping non-stable release tag.")
+                  return
+              require(match, "Expected a stable tag such as v2.1.27.")
+              if tuple(map(int, match.groups())) <= baseline and not dry:
+                  print("Skipping a version already on CurseForge at cutover.")
+                  return
+
+              current = json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/releases/tags/{tag}"], text=True))
+              require(current.get("tag_name") == tag and not current.get("draft")
+                      and not current.get("prerelease"), "Expected a published stable GitHub release.")
+              if not dry:
+                  require(current.get("id") == event["release"]["id"],
+                          "The release changed since the publish event.")
+              version = tag[1:]
+              filename = f"{folder}-{version}-forever.zip"
+              selected = [a for a in current.get("assets", []) if a.get("name") == filename]
+              require(len(selected) == 1 and selected[0].get("state") == "uploaded"
+                      and 0 < selected[0]["size"] <= MAX_ZIP,
+                      f"Attach exactly one uploaded {filename} before publishing.")
+              with tempfile.TemporaryDirectory() as temp:
+                  package = Path(temp) / filename
+                  subprocess.run(["gh", "release", "download", tag, "--repo", repo,
+                                  "--pattern", filename, "--output", str(package)], check=True)
+                  body = package.read_bytes()
+                  require(len(body) == selected[0]["size"], "Asset size mismatch.")
+                  digest = hashlib.sha256(body).hexdigest()
+                  require(selected[0].get("digest") == "sha256:" + digest, "GitHub asset digest mismatch.")
+                  local_zip(package, folder, version)
+
+                  token = os.environ.get("CF_API_TOKEN")
+                  if dry and not token:
+                      print("GitHub ZIP checks passed. No CurseForge token is configured; nothing uploaded.")
+                      return
+                  require(token, "CF_API_TOKEN is missing. Nothing uploaded.")
+                  versions = call_cf("/api/game/versions", token)
+                  require(isinstance(versions, list), "Unexpected CurseForge game-version response.")
+                  ids = {v.get("id") for v in versions if v.get("name") == GAME_VERSION
+                         and str(v.get("gameVersionTypeID", v.get("gameVersionTypeId"))) == str(FOREVER_TYPE)
+                         and isinstance(v.get("id"), int)}
+                  require(len(ids) == 1, "Could not uniquely identify WoW Forever 1.60.1. No upload attempted.")
+                  if dry:
+                      print("ZIP integrity, token, and game-version lookup passed. Nothing uploaded.")
+                      return
+
+                  changelog = str(current.get("body") or "").strip()
+                  require(changelog and len(changelog) <= 20000, "Missing or oversized release notes.")
+                  metadata = {"changelog": changelog, "changelogType": "markdown",
+                              "displayName": f"{title} {version}", "releaseType": "release",
+                              "gameVersions": list(ids)}
+                  if folder == "QuestingGate":
+                      metadata["relations"] = {"projects": [{"slug": "questiedb", "projectID": "1696795",
+                                                              "type": "requiredDependency"}]}
+                  boundary = "lita-" + os.urandom(24).hex()
+                  multipart = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n"
+                               f"{json.dumps(metadata)}\r\n--{boundary}\r\n"
+                               f"Content-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
+                               "Content-Type: application/zip\r\n\r\n").encode() + body + f"\r\n--{boundary}--\r\n".encode()
+                  result = call_cf(f"/api/projects/{project}/upload-file", token, multipart,
+                                   "multipart/form-data; boundary=" + boundary)
+                  file_id = result.get("id") if isinstance(result, dict) else None
+                  require(isinstance(file_id, int) and file_id > 0,
+                          "Upload did not return a file ID. Check the author dashboard before a retry.")
+                  print(f"Submitted for CurseForge review: https://www.curseforge.com/wow/addons/{slug}/files/{file_id}")
+
+          if __name__ == "__main__":
+              main()
+          PY
