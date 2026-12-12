@@ -249,7 +249,7 @@ local function handleGossip()
         for _, o in ipairs(options) do
             if o.gossipOptionID and bit.band(o.flags or 0, QUEST_FLAG) ~= 0 then table.insert(questOpts, o) end
         end
-        if #questOpts == 1 then
+        if #questOpts == 1 and safeOption(questOpts[1]) then
             autoSteps = autoSteps + 1
             return gossipCall("SelectOption", questOpts[1].gossipOptionID)
         end
