@@ -55,6 +55,8 @@ local function firstSpot(questId)
     end
     local m, x, y = try(q.finishers)
     if m then return m, x, y end
+    -- A known pickup location does not establish where a ready quest ends.
+    if QG.Data.QuestReadyToTurnIn and QG.Data.QuestReadyToTurnIn(questId) then return end
     return try(q.starters)
 end
 
