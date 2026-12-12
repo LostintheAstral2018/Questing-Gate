@@ -244,6 +244,11 @@ function M:RefreshPins(silent)
         end
     end
     local markers = QG.MapIcons
+    local pinScale, pinAlpha, objectiveScale, turnInScale = 1, 1, 1, 1
+    if markers and markers.BasePinLook then pinScale, pinAlpha = markers.BasePinLook() end
+    if markers and markers.TypeSizeMul then
+        objectiveScale, turnInScale = markers.TypeSizeMul("spawn"), markers.TypeSizeMul("turnin")
+    end
     local centered = markers and markers.nativeAreaMapID == mapID and markers.nativeAreaQuestIDs
     local drawn = 0
     for _, e in ipairs(entries) do
@@ -268,7 +273,12 @@ function M:RefreshPins(silent)
             stylePin(p, e.kind, sel, numbers[e.q])
             p:SetFrameLevel(pinLayer:GetFrameLevel() + (sel and 6 or 2))
             local sz = (e.kind == "turnin" and 22 or 20) + (sel and 2 or 0)
+            local kindScale = e.kind == "turnin" and turnInScale or objectiveScale
+            sz = math.floor(sz * pinScale * kindScale + 0.5)
             p:SetSize(sz, sz)
+            p.icon:SetAlpha(pinAlpha)
+            p.num:SetAlpha(pinAlpha)
+            p.glow:SetAlpha(0.45 * pinAlpha)
             p:ClearAllPoints(); p:SetPoint("CENTER", art, "TOPLEFT", e.x * w, -e.y * h)
         end
     end

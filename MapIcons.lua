@@ -250,12 +250,17 @@ end
 -- Glow is off at the 1.7.3 default (0); when the player turns it up it is a
 -- tight 1.08x halo, never a ring wider than the gold rim.
 -- fadeMul (optional) is an extra 0-1 multiplier (near-player fade).
+local function basePinLook()
+    return clamp(QG:Get("mapPinSize"), 0.7, 1.5), clamp(QG:Get("mapPinFade"), 0.15, 1)
+end
+MI.BasePinLook = basePinLook
+
 local function applyLook(p, baseW, baseH, fadeMul)
     if not p then return end
     -- Master size slider, then the per-type slider as a ratio against
     -- its factory default, so at default sliders the game's own POI
     -- size (NativeArt.SIZE, passed as baseW) is what you see.
-    local sz = clamp(QG:Get("mapPinSize"), 0.7, 1.5)
+    local sz, baseAlpha = basePinLook()
     local rel = typeSizeMul(p._qgKind, p._qgMinimap, p._qgIconKind)
     local factory = 1
     if p._qgMinimap then
@@ -264,7 +269,7 @@ local function applyLook(p, baseW, baseH, fadeMul)
         factory = (OBJ_SIZE_DEFAULT[p._qgIconKind or "slay"] or 1)
     end
     if factory and factory > 0 then sz = sz * (rel / factory) end
-    local fade = clamp(QG:Get("mapPinFade"), 0.15, 1) * clamp(fadeMul or 1, 0, 1)
+    local fade = baseAlpha * clamp(fadeMul or 1, 0, 1)
     p._qgAlpha = fade
     local side = pix((baseW or baseH or 20) * sz)
     if side < 6 then side = 6 end
@@ -2017,7 +2022,8 @@ QG:On("SETTING_CHANGED", function(key)
         -- Include appearance changes even when the player is standing still.
         mapRenderRevision = mapRenderRevision + 1
         if key == "*" or key == "mapHideUntracked" or key == "mapShowAllQuests"
-            or key == "mapObjectiveSpawns" or key == "mapTurnInIcons" then
+            or key == "mapObjectiveSpawns" or key == "mapTurnInIcons"
+            or key == "mapPinSize" or key == "mapPinFade" or key == "mapPinSizeSpawn" or key == "mapPinSizeTurnin" then
             refreshCanvas()
             MI:RefreshMinimap()
         else
