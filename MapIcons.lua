@@ -1547,7 +1547,10 @@ local function frameStamp()
     if GetTime then return GetTime() end
     return nil
 end
-local function mmContext()
+local function playerMinimapMap()
+    return C_Map and C_Map.GetBestMapForUnit and QG.SV(C_Map.GetBestMapForUnit("player"))
+end
+local function mmContext(pMap, ux, uy)
     local stamp = frameStamp()
     if stamp and mmCtxStamp == stamp and mmCtx.ok ~= nil then return mmCtx end
     mmCtxStamp = stamp
@@ -1555,12 +1558,10 @@ local function mmContext()
     c.ok = false
     local Minimap = _G.Minimap
     if not Minimap or not Minimap.GetWidth then return c end
-    local pMap = C_Map and C_Map.GetBestMapForUnit and QG.SV(C_Map.GetBestMapForUnit("player"))
+    pMap = pMap or playerMinimapMap()
     if not pMap then return c end
-    local pos = C_Map and C_Map.GetPlayerMapPosition and QG.SV(C_Map.GetPlayerMapPosition(pMap, "player"))
-    if not pos then return c end
-    local ux, uy = pos:GetXY()
-    if not ux then return c end
+    if not ux or not uy then ux, uy = playerMapPosition(pMap) end
+    if not ux or not uy then return c end
     local _, pwx, pwy = world(pMap, ux, uy)
     c.pMap, c.ux, c.uy, c.pwx, c.pwy = pMap, ux, uy, pwx, pwy
     c.fallback = not (type(pwx) == "number" and type(pwy) == "number")
@@ -1586,8 +1587,7 @@ end
 MI.MinimapContext = mmContext
 function MI.InvalidateMinimapContext() mmCtxStamp = nil; mmCtx.ok = nil end
 
-local function mmPlace(p, mapID, x, y)
-    local c = mmContext()
+local function mmPlace(p, mapID, x, y, c)
     if not c.ok then p:Hide() return false end
     local Minimap = _G.Minimap
     -- project onto the player's map (cached on the pin: the pin's spot
@@ -1705,9 +1705,6 @@ local function clearMinimapZone()
     MI.mmCount, lastMM.built, mmCtxStamp = 0, false, nil
     lastPX, lastPY = nil, nil
 end
-local function playerMinimapMap()
-    return C_Map and C_Map.GetBestMapForUnit and QG.SV(C_Map.GetBestMapForUnit("player"))
-end
 local function moverTick(_, el)
     moverAcc = moverAcc + (el or 0)
     if moverAcc < 0.016 then return end
@@ -1738,21 +1735,22 @@ local function moverTick(_, el)
     local z = _G.Minimap and _G.Minimap.GetZoom and QG.SV(_G.Minimap:GetZoom())
     if z ~= lastZoom then moving = true; lastZoom = z end
     -- knockbacks, taxis and boats move you with speed 0 on some clients
+    local x, y
     if not moving and m and C_Map and C_Map.GetPlayerMapPosition then
-        local x, y = playerMapPosition(m)
+        x, y = playerMapPosition(m)
         if not x or not y then clearMinimapZone(); return end
         if x ~= lastPX or y ~= lastPY then moving = lastPX ~= nil; lastPX, lastPY = x, y end
     end
     if not moving then return end
     mmCtxStamp = nil
     if QG._perf then QG._perf.mmFast = (QG._perf.mmFast or 0) + 1 end
-    local context = mmContext()
+    local context = mmContext(m, x, y)
     if not context.ok then clearMinimapZone(); return end
     local mapID = context.pMap
     for i = 1, n do
         local p = mmPins[i]
         local e = p and p.qgEntry
-        if e and not e.edge then mmPlace(p, e.mapID or mapID, e.x, e.y) end
+        if e and not e.edge then mmPlace(p, e.mapID or mapID, e.x, e.y, context) end
     end
 end
 function MI.StartMinimapMover(host)
@@ -1789,20 +1787,24 @@ local function hostMM()
     mmHost:SetFrameLevel(base + 2)
     if mmHost.EnableMouse then mmHost:EnableMouse(false) end
     MI.StartMinimapMover(mmHost)
+    if Minimap.HookScript then
+        Minimap:HookScript("OnSizeChanged", function()
+            lastMM.posK = nil
+            MI.InvalidateMinimapContext()
+        end)
+    end
     return mmHost
 end
 
 function MI:RefreshMinimap()
     mmCtxStamp = nil
     if not QG:Get("mapMinimapIcons") then
-        hideFrom(mmPins, 1)
-        lastMM.built = false
+        clearMinimapZone()
         return
     end
     local host = hostMM()
     if not host or not QG.Data or not QG.Data.IsReady() then
-        hideFrom(mmPins, 1)
-        lastMM.built = false
+        clearMinimapZone()
         return
     end
     -- Stop work when the game minimap is not visible (the pin host
@@ -1818,8 +1820,7 @@ function MI:RefreshMinimap()
             if ok then vis = v and true or false end
         end
         if not vis then
-            hideFrom(mmPins, 1)
-            lastMM.built = false
+            clearMinimapZone()
             return
         end
     end
@@ -1832,15 +1833,20 @@ function MI:RefreshMinimap()
         return
     end
     local posK = math.floor(px * 500 + 0.5) * 1000 + math.floor(py * 500 + 0.5)
-    if not QG:Get("mapFadeNearPlayer") then px, py = nil, nil end
     local active = QG.ActiveQuest()
     local pinSignature = collectSig(mapID)
     local sig = pinSignature .. ":" .. tostring(activeOnly() and active or "all")
-    if lastMM.built and lastMM.mapID == mapID and lastMM.sig == sig then
-        if lastMM.posK == posK then
-            if QG._perf then QG._perf.mmSkip = (QG._perf.mmSkip or 0) + 1 end
-            return
-        end
+    local reuse = lastMM.built and lastMM.mapID == mapID and lastMM.sig == sig
+    if reuse and lastMM.posK == posK then
+        if QG._perf then QG._perf.mmSkip = (QG._perf.mmSkip or 0) + 1 end
+        return
+    end
+    -- A player coordinate can arrive before there is usable world
+    -- geometry. Keep this placement unbuilt so the next ticker can recover.
+    local context = mmContext(mapID, px, py)
+    if not context.ok then clearMinimapZone(); return end
+    if not QG:Get("mapFadeNearPlayer") then px, py = nil, nil end
+    if reuse then
         -- Same pin list; the player moved. Re-place and update near-fade
         -- without walking the database or restyling icons.
         if QG._perf then QG._perf.mmPos = (QG._perf.mmPos or 0) + 1 end
@@ -1856,7 +1862,7 @@ function MI:RefreshMinimap()
                     if p.badge then p.badge:SetAlpha(alpha) end
                     p._qgAlpha = alpha
                 end
-                mmPlace(p, e.mapID or mapID, e.x, e.y)
+                mmPlace(p, e.mapID or mapID, e.x, e.y, context)
             end
         end
         lastMM.posK = posK
@@ -1896,7 +1902,7 @@ function MI:RefreshMinimap()
             local ss = (QG.NativeArt and QG.NativeArt.Size and QG.NativeArt.Size("spawn", "minimap")) or 18
             applyLook(p, ss, ss, nf)
         end
-        if not mmPlace(p, e.mapID or mapID, e.x, e.y) then
+        if not mmPlace(p, e.mapID or mapID, e.x, e.y, context) then
             -- hidden; keep the frame for the pool
         else
             p:SetFrameLevel(host:GetFrameLevel() + 1)
@@ -1928,7 +1934,7 @@ function MI.MinimapHost()
     return hostMM()
 end
 function MI.PlaceOnMinimap(p, mapID, x, y)
-    return mmPlace(p, mapID, x, y)
+    return mmPlace(p, mapID, x, y, mmContext())
 end
 
 MI.DrawArea = drawArea
