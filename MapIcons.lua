@@ -769,6 +769,11 @@ local function isContinentMap(mapID)
     return info.mapType <= cap
 end
 
+local function hideOnContinent(mapID)
+    return QG:Get("mapHideOnContinent") and isContinentMap(mapID)
+end
+MI.HideOnContinent = hideOnContinent
+
 -- Best-effort "is this pin in an explored tile?" Conservative: if we
 -- cannot tell, we leave the pin (never starve the map).
 local function isExploredAt(mapID, x, y)
@@ -888,7 +893,7 @@ end
 
 local function collectCompute(mapID, minimap)
     if not mapID or not QG.Data or not QG.Data.IsReady() then return {} end
-    local hideContinent = QG:Get("mapHideOnContinent") and isContinentMap(mapID)
+    local hideContinent = hideOnContinent(mapID)
     local pins = {}
     -- Filter source maps before clustering or capping. At that point a
     -- sibling pin can't affect a valid same-zone marker's location.
@@ -2029,7 +2034,7 @@ QG:On("SETTING_CHANGED", function(key)
         if key == "*" or key == "mapHideUntracked" or key == "mapShowAllQuests"
             or key == "mapObjectiveSpawns" or key == "mapTurnInIcons"
             or key == "mapPinSize" or key == "mapPinFade" or key == "mapPinSizeSpawn" or key == "mapPinSizeTurnin"
-            or key == "mapFadeNearPlayer" then
+            or key == "mapFadeNearPlayer" or key == "mapHideOnContinent" then
             refreshCanvas()
             MI:RefreshMinimap()
         else

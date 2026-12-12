@@ -244,6 +244,7 @@ function M:RefreshPins(silent)
         end
     end
     local markers = QG.MapIcons
+    local hideContinent = markers and markers.HideOnContinent and markers.HideOnContinent(mapID)
     local pinScale, pinAlpha, objectiveScale, turnInScale = 1, 1, 1, 1
     if markers and markers.BasePinLook then pinScale, pinAlpha = markers.BasePinLook() end
     if markers and markers.TypeSizeMul then
@@ -265,7 +266,7 @@ function M:RefreshPins(silent)
         end
         -- Keep the active quest's game-provided point even when the
         -- database also has objective locations elsewhere in its area.
-        if show and ((e.q == active and not haveExact[e.q]) or not have[e.q]) then
+        if show and not hideContinent and ((e.q == active and not haveExact[e.q]) or not have[e.q]) then
             drawn = drawn + 1
             if drawn == 1 and markers and markers.PinFadePlayerPosition then
                 px, py = markers.PinFadePlayerPosition(mapID)
