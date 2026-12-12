@@ -251,6 +251,7 @@ function M:RefreshPins(silent)
     end
     local centered = markers and markers.nativeAreaMapID == mapID and markers.nativeAreaQuestIDs
     local drawn = 0
+    local px, py
     for _, e in ipairs(entries) do
         local show
         if e.kind == "turnin" then
@@ -266,6 +267,9 @@ function M:RefreshPins(silent)
         -- database also has objective locations elsewhere in its area.
         if show and ((e.q == active and not haveExact[e.q]) or not have[e.q]) then
             drawn = drawn + 1
+            if drawn == 1 and markers and markers.PinFadePlayerPosition then
+                px, py = markers.PinFadePlayerPosition(mapID)
+            end
             local p = pin(drawn)
             local sel = e.q == selectedQuest
             p.qgQuest, p.qgKind = e.q, e.kind
@@ -276,9 +280,11 @@ function M:RefreshPins(silent)
             local kindScale = e.kind == "turnin" and turnInScale or objectiveScale
             sz = math.floor(sz * pinScale * kindScale + 0.5)
             p:SetSize(sz, sz)
-            p.icon:SetAlpha(pinAlpha)
-            p.num:SetAlpha(pinAlpha)
-            p.glow:SetAlpha(0.45 * pinAlpha)
+            local alpha = pinAlpha
+            if px and py then alpha = alpha * markers.FadeAtPlayerPosition(e.x, e.y, px, py) end
+            p.icon:SetAlpha(alpha)
+            p.num:SetAlpha(alpha)
+            p.glow:SetAlpha(0.45 * alpha)
             p:ClearAllPoints(); p:SetPoint("CENTER", art, "TOPLEFT", e.x * w, -e.y * h)
         end
     end

@@ -241,9 +241,14 @@ local function fadeAtPlayerPosition(x, y, px, py)
 end
 
 -- Fade marks sitting on the player arrow (C15, default off).
+local function pinFadePlayerPosition(mapID)
+    if QG:Get("mapFadeNearPlayer") then return playerMapPosition(mapID) end
+end
+MI.PinFadePlayerPosition = pinFadePlayerPosition
+MI.FadeAtPlayerPosition = fadeAtPlayerPosition
+
 local function nearFadeMul(mapID, x, y)
-    if not QG:Get("mapFadeNearPlayer") then return 1 end
-    return fadeAtPlayerPosition(x, y, playerMapPosition(mapID))
+    return fadeAtPlayerPosition(x, y, pinFadePlayerPosition(mapID))
 end
 
 -- Size / glow / fade from settings. Pins are always square and integer-sized.
@@ -2023,7 +2028,8 @@ QG:On("SETTING_CHANGED", function(key)
         mapRenderRevision = mapRenderRevision + 1
         if key == "*" or key == "mapHideUntracked" or key == "mapShowAllQuests"
             or key == "mapObjectiveSpawns" or key == "mapTurnInIcons"
-            or key == "mapPinSize" or key == "mapPinFade" or key == "mapPinSizeSpawn" or key == "mapPinSizeTurnin" then
+            or key == "mapPinSize" or key == "mapPinFade" or key == "mapPinSizeSpawn" or key == "mapPinSizeTurnin"
+            or key == "mapFadeNearPlayer" then
             refreshCanvas()
             MI:RefreshMinimap()
         else
