@@ -457,6 +457,14 @@ function M:ShowQuest(questID, keepMap)
     if type(m) == "number" and m > 0 then self:SetMap(m) else self:RefreshPins() end
 end
 function M:Select(questID) selectedQuest = questID; self:RefreshPins() end
+-- M borrows the canvas and parks L's selection until it returns.
+local function questLeftLog(id)
+    if selectedQuest == id then selectedQuest = nil end
+    if logSelection == id then logSelection = nil end
+end
+QG:RegisterEvent("QUEST_REMOVED", questLeftLog)
+QG:RegisterEvent("QUEST_TURNED_IN", questLeftLog)
+
 function M:GetSelectedQuestInMap()
     if self.host == "map" then return selectedQuest end
 end
