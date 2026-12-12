@@ -869,8 +869,8 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     art:SetPoint("CENTER")
     art:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     art:SetScript("OnClick", function(_, button)
-        if M.dragMoved then M.dragMoved = false; return end
         if button == "RightButton" then local i = info(mapID); if i and i.parentMapID and i.parentMapID > 0 then M:SetMap(i.parentMapID) end; return end
+        if M.dragMoved then M.dragMoved = false; return end
         local child = childAt(cursorXY())
         if child then M:SetMap(child.mapID) end
     end)
@@ -884,10 +884,11 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     box:SetScript("OnMouseWheel", wheelZoom)
     art:SetScript("OnMouseWheel", wheelZoom)
     art:SetScript("OnMouseDown", function(_, button)
-        if not M.zoomEnabled or button ~= "LeftButton" or (M.zoom or 1) <= 1 then return end
+        if button ~= "LeftButton" then return end
+        M.dragMoved = false
+        if not M.zoomEnabled or (M.zoom or 1) <= 1 then return end
         local x, y = GetCursorPosition()
         M.dragging = { x = x or 0, y = y or 0, px = M.panX or 0, py = M.panY or 0 }
-        M.dragMoved = false
     end)
     art:SetScript("OnMouseUp", function() M.dragging = nil end)
     art:HookScript("OnHide", function() M.dragging = nil end)
