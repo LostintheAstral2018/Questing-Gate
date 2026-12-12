@@ -17,7 +17,10 @@ local tiles, overlays, pins = {}, {}, {}
 local history = {}
 
 local function info(id) return id and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(id) end
-local function bestPlayerMap() return C_Map and C_Map.GetBestMapForUnit and QG.SV(C_Map.GetBestMapForUnit("player")) end
+local function bestPlayerMap()
+    local id = C_Map and C_Map.GetBestMapForUnit and QG.SV(C_Map.GetBestMapForUnit("player"))
+    if type(id) == "number" and id > 0 then return id end
+end
 
 -- 2.0.0: the crumb runs all the way up: World > Eastern Kingdoms > Redridge.
 -- M.crumbIds holds the map id of each part (for the clickable M-window crumb).
@@ -372,7 +375,7 @@ local function drawOverlays(id, L1, scale)
 end
 
 local artRetryDelays = { 0.25, 1, 3 }
-local pendingArtRetry
+local pendingArtRetry, pendingPlayerMap
 
 local function retryMissingArt(id, attempt)
     local delay = artRetryDelays[attempt]
@@ -390,6 +393,7 @@ end
 
 function M:SetMap(id, fromHistory, retryAttempt)
     if not box or not id then return end
+    if not fromHistory or id ~= mapID then pendingPlayerMap = nil end
     if mapID and id ~= mapID and not fromHistory then
         table.insert(history, mapID)
         if #history > 30 then table.remove(history, 1) end
@@ -481,6 +485,7 @@ function M:SetMap(id, fromHistory, retryAttempt)
 end
 
 function M:Back()
+    pendingPlayerMap = nil
     local prev = table.remove(history)
     if prev then self:SetMap(prev, true) end
 end
@@ -517,7 +522,35 @@ function M:SelectQuestInMap(questID)
     self:Select(questID)
     return true
 end
-function M:Here() self:SetMap(bestPlayerMap() or mapID or 947) end
+function M:Here()
+    local id = bestPlayerMap()
+    if id then self:SetMap(id); return end
+
+    local fallback = mapID
+    self:SetMap(fallback or 947)
+    if not (box and box:IsVisible() and C_Timer and C_Timer.After
+        and C_Map and C_Map.GetBestMapForUnit) then return end
+
+    -- A first open or a zone transition can precede the player's map ID.
+    -- Keep the fallback usable while checking only this My Zone request.
+    local attempt = 1
+    local function retry()
+        if pendingPlayerMap ~= retry then return end
+        if not box:IsVisible() then pendingPlayerMap = nil; return end
+        local playerMap = bestPlayerMap()
+        if playerMap then
+            pendingPlayerMap = nil
+            -- Do not add the synthetic first-open world map to Back history.
+            if playerMap ~= mapID then M:SetMap(playerMap, not fallback) end
+            return
+        end
+        attempt = attempt + 1
+        local delay = artRetryDelays[attempt]
+        if delay then C_Timer.After(delay, retry) else pendingPlayerMap = nil end
+    end
+    pendingPlayerMap = retry
+    C_Timer.After(artRetryDelays[attempt], retry)
+end
 function M:GetMapID() return mapID end
 function M:IsArtReady() return artReady end
 function M:GetArt() return art, pinLayer, mapID end
@@ -620,6 +653,7 @@ M.host = "log"
 function M:Rehost(kind, parent, mapInset, x, y, w, hostWin, deferMap)
     if not box or not nav then return false end
     if M.host ~= kind then
+        pendingPlayerMap = nil
         if kind == "map" then
             logSelection, selectedQuest = selectedQuest, nil
         elseif M.host == "map" then
