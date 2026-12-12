@@ -2988,6 +2988,8 @@ local function buildUnsafe()
     win.escProxy = esc
 
     win:SetScript("OnShow", function(self)
+        -- Return the shared canvas before laying out L or asking for My Zone.
+        if QG.CloseMapWindow then QG:CloseMapWindow() end
         -- 1.6.2: Put the list on screen first so a later error (map, scale,
         -- gather) can never leave the details page's "Back + Pick a quest"
         -- sitting on top of an un-drawn list. Don't auto-select the first
