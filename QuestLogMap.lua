@@ -409,15 +409,16 @@ end
 
 function M:SetMap(id, fromHistory, retryAttempt)
     if not box or not id then return end
-    if not fromHistory or id ~= mapID then
+    local changedMap = id ~= mapID
+    if not fromHistory or changedMap then
         pendingPlayerMap = nil
         clearUnavailableReturn()
     end
-    if mapID and id ~= mapID and not fromHistory then
+    if mapID and changedMap and not fromHistory then
         table.insert(history, mapID)
         if #history > 30 then table.remove(history, 1) end
     end
-    if id ~= mapID then
+    if changedMap then
         pendingArtRetry = nil
         M.zoom, M.panX, M.panY = 1, 0, 0
     end
@@ -427,6 +428,7 @@ function M:SetMap(id, fromHistory, retryAttempt)
     local L1 = layers and layers[1]
     local textures = L1 and C_Map and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(id, 1)
     local missingArt = not L1 or not textures or #textures == 0
+    if (changedMap or missingArt and artReady) and M.onCursor then pcall(M.onCursor) end
     if missingArt then
         local wasReady = artReady
         artReady = false
@@ -913,6 +915,7 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
         -- hide the pin's tooltip, and do not reset lastName so the
         -- OnUpdate below will not immediately hide it either.
         if QG.MouseFocusIsOurPin and QG.MouseFocusIsOurPin() then return end
+        if M.onCursor then pcall(M.onCursor) end
         GameTooltip:Hide(); lastName = false
     end)
     art:SetScript("OnUpdate", QG.GuardOnUpdate("QuestLogMap.lua:692", function(self, el)
