@@ -3453,22 +3453,24 @@ QG:RegisterEvent("DISPLAY_SIZE_CHANGED", function() applyScale() end)
 QG:On("TEXT_SCALED", function() if win and win:IsShown() then refreshList(); drawDetails() end end)
 
 local pendingRefresh, lastListRefresh = false, nil
+local function coldCanvasShown()
+    return QG.MapCanvasShown and QG.MapCanvasShown()
+        and not (QG.Data and QG.Data.IsReady and QG.Data.IsReady())
+end
 local function queue()
-    -- Never rebuild a closed window. Coalesce to 0.40s so a
-    -- QUEST_LOG_UPDATE storm does not relayout the list several
-    -- times a second while the log is open.
-    if pendingRefresh or not win or not win:IsShown() then return end
+    -- Coalesce list updates and cold-provider native pins. M can own
+    -- the shared canvas while the quest list itself is hidden.
+    if pendingRefresh or not ((win and win:IsShown()) or coldCanvasShown()) then return end
     pendingRefresh = true
     local now = GetTime and GetTime()
     local delay = now and (lastListRefresh and math.max(0, 0.40 - (now - lastListRefresh)) or 0) or 0.40
     QG.SafeAfter(delay, function()
         pendingRefresh = false
-        if win:IsShown() then
-            lastListRefresh = GetTime and GetTime() or nil
-            refreshList(); drawDetails()
-            -- With a cold provider, native pins still need the log event.
-            if not (QG.Data and QG.Data.IsReady and QG.Data.IsReady()) then QG.LogMap:RefreshPins() end
-        end
+        local logShown, refreshNative = win and win:IsShown(), coldCanvasShown()
+        if not logShown and not refreshNative then return end
+        lastListRefresh = GetTime and GetTime() or nil
+        if logShown then refreshList(); drawDetails() end
+        if refreshNative then QG.LogMap:RefreshPins() end
     end)
 end
 QG:On("QUEST_XP_UPDATED", queue)
