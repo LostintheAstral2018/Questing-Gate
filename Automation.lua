@@ -28,7 +28,9 @@ local lastPickedQuest
 -- Keep just one deferred action, bound to the same NPC, phase and offer.
 local interactionEpoch = 0
 local interactionPhase, pendingInteraction
-local function cancelInteraction()
+local observedCost
+local function cancelInteraction(keepCost)
+    if keepCost ~= true then observedCost = nil end
     interactionEpoch = interactionEpoch + 1
     pendingInteraction, interactionPhase = nil, nil
 end
@@ -106,7 +108,7 @@ local function waitForInteraction(firstDelay, check, act, stopped)
 end
 
 local function deferInteraction(phase, action)
-    cancelInteraction()
+    cancelInteraction(phase == "progress")
     -- SafeAfter intentionally runs inline without C_Timer.
     if not (C_Timer and type(C_Timer.After) == "function" and type(QG.SafeAfter) == "function") then return end
     if InCombatLockdown and InCombatLockdown() then return end
@@ -149,24 +151,45 @@ end
 
 -- Does the open turn-in want gold, currency, or items that aren't quest items?
 local function turnInCosts()
-    if (GetQuestMoneyToGet() or 0) > 0 then return "gold" end
-    if GetNumQuestCurrencies and GetNumQuestCurrencies() > 0 then return "currency" end
-    for i = 1, GetNumQuestItems() do
-        local link = GetQuestItemLink("required", i)
-        if not link then return "items" end
+    local money = GetQuestMoneyToGet and GetQuestMoneyToGet()
+    local currencies = 0
+    if GetNumQuestCurrencies then currencies = GetNumQuestCurrencies() end
+    local items = GetNumQuestItems and GetNumQuestItems()
+    if type(money) == "number" and money > 0 then return "gold" end
+    if type(currencies) == "number" and currencies > 0 then return "currency" end
+    local incomplete = type(money) ~= "number" or type(currencies) ~= "number" or type(items) ~= "number"
+    for i = 1, tonumber(items) or 0 do
+        local link = GetQuestItemLink and GetQuestItemLink("required", i)
         local classID
-        if C_Item and C_Item.GetItemInfoInstant then
+        if link and C_Item and C_Item.GetItemInfoInstant then
             classID = select(6, C_Item.GetItemInfoInstant(link))
         end
-        local QI = Enum and Enum.ItemClass and Enum.ItemClass.Questitem
-        if not classID or (QI and classID ~= QI) then return "items" end
+        local questClass = Enum and Enum.ItemClass and Enum.ItemClass.Questitem
+        if classID and questClass then
+            if classID ~= questClass then return "items" end
+        else
+            incomplete = true
+        end
     end
+    return nil, incomplete
 end
 
 local function pauseForTurnInCost()
+    local id, npc = offerID(), interactionNPC()
+    local cost, incomplete = turnInCosts()
+    if observedCost and (observedCost.quest ~= id or (npc and observedCost.npc ~= npc)) then
+        observedCost = nil
+    end
+    if cost and id and npc then
+        observedCost = { quest = id, npc = npc, cost = cost }
+    end
     if not QG:Get("stopForCost") then return false end
-    local cost = turnInCosts()
-    if not cost then return false end
+    if observedCost and npc then cost = observedCost.cost end
+    if not cost then
+        if not incomplete and not observedCost then return false end
+        QG:Print("paused: turn-in cost information is unavailable. Review the quest manually.")
+        return true
+    end
     QG:Print("paused: this turn-in takes " .. cost .. ". Finish it yourself if you're happy to.")
     return true
 end
@@ -636,7 +659,7 @@ end
 
 QG:RegisterEvent("QUEST_COMPLETE", function()
     trace("QUEST_COMPLETE", offerID())
-    cancelInteraction()
+    cancelInteraction(true)
     QG.HandleQuestComplete()
 end)
 
@@ -654,6 +677,7 @@ end)
 -- Only the game's completed turn-in event confirms a reward was received.
 QG:RegisterEvent("QUEST_TURNED_IN", function(id)
     trace("QUEST_TURNED_IN", id)
+    if observedCost and observedCost.quest == id then observedCost = nil end
     if id and interactionPhase == "progress" and pendingInteraction
         and (pendingInteraction.quest or offerID()) == id then
         cancelInteraction()
