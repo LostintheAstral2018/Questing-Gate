@@ -3467,9 +3467,19 @@ local function queue()
     end)
 end
 QG:On("QUEST_XP_UPDATED", queue)
-for _, ev in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED", "GROUP_ROSTER_UPDATE" }) do
+for _, ev in ipairs({ "QUEST_LOG_UPDATE", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED", "GROUP_ROSTER_UPDATE" }) do
     QG:RegisterEvent(ev, queue)
 end
+
+local function questLeftLog(id)
+    if id and id == current then
+        current, availableGroup, helpQuest = nil, nil, nil
+        if win and win:IsShown() and win.page == "details" then win:SetPage("list") end
+    end
+    queue()
+end
+QG:RegisterEvent("QUEST_REMOVED", questLeftLog)
+QG:RegisterEvent("QUEST_TURNED_IN", questLeftLog)
 
 -- Bag changes can alter a displayed packing list without changing the quest log.
 local function queuePackingList()
@@ -3479,7 +3489,6 @@ local function queuePackingList()
 end
 QG:RegisterEvent("BAG_UPDATE_DELAYED", queuePackingList)
 QG:RegisterEvent("PLAYER_LEVEL_UP", queuePackingList)
-QG:RegisterEvent("QUEST_TURNED_IN", queuePackingList)
 QG:On("DATA_READY", function()
     queuePackingList()
     if win and win:IsShown() and win.atlas and win.atlas:IsShown() then queue() end
