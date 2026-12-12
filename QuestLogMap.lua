@@ -381,7 +381,7 @@ local pendingArtRetry, pendingPlayerMap
 local function retryMissingArt(id, attempt)
     local delay = artRetryDelays[attempt]
     if pendingArtRetry then return true end
-    if not delay or not (C_Timer and C_Timer.After) then return false end
+    if not delay or not box:IsVisible() or not (C_Timer and C_Timer.After) then return false end
     local function retry()
         if pendingArtRetry ~= retry then return end
         pendingArtRetry = nil
@@ -684,7 +684,7 @@ function M:Rehost(kind, parent, mapInset, x, y, w, hostWin, deferMap)
     if not box or not nav then return false end
     if M.host ~= kind then
         clearUnavailableReturn()
-        pendingPlayerMap = nil
+        pendingArtRetry, pendingPlayerMap = nil, nil
         if kind == "map" then
             logSelection, selectedQuest = selectedQuest, nil
         elseif M.host == "map" then
@@ -839,7 +839,10 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
 
     -- the map fills the stock inset exactly (inset sized to the 1002 x 668 map aspect)
     box = CreateFrame("Frame", nil, mapInset)
-    box:HookScript("OnHide", clearUnavailableReturn)
+    box:HookScript("OnHide", function()
+        pendingArtRetry = nil
+        clearUnavailableReturn()
+    end)
     -- Sit inside the 16px displayed gold lip and corner gems.
     box:SetPoint("TOPLEFT", 24, -24); box:SetPoint("BOTTOMRIGHT", -24, 24)
     if mapInset.GetWidth and mapInset:GetWidth() > 48 then box:SetSize(mapInset:GetWidth() - 48, mapInset:GetHeight() - 48) end
