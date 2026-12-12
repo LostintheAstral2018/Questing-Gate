@@ -10,8 +10,9 @@ local GOLD_TEXT = QG.COLORS.goldText or { 1.00, 0.82, 0.00 }
 local ICE = QG.COLORS.trivial or { 0.82, 0.90, 1.00 }
 local M = {}
 QG.LogMap = M
-local box, art, pinLayer, foreignHost, arrow, arrowLayer, nav, crumb, emptyText, fog
+local box, art, pinLayer, foreignHost, arrow, arrowLayer, nav, crumb, statusText, fog
 local mapID, selectedQuest, logSelection
+local artReady = false
 local tiles, overlays, pins = {}, {}, {}
 local history = {}
 
@@ -144,7 +145,7 @@ local function mapCoordinate(value)
 end
 
 function M:RefreshPins(silent)
-    if not art or not mapID then return end
+    if not artReady then return end
     local entries, seen = {}, {}
     local function add(questID, x, y)
         if type(questID) ~= "number" or not (questID > 0) or seen[questID]
@@ -375,7 +376,8 @@ local pendingArtRetry
 
 local function retryMissingArt(id, attempt)
     local delay = artRetryDelays[attempt]
-    if not delay or pendingArtRetry or not (C_Timer and C_Timer.After) then return end
+    if pendingArtRetry then return true end
+    if not delay or not (C_Timer and C_Timer.After) then return false end
     local function retry()
         if pendingArtRetry ~= retry then return end
         pendingArtRetry = nil
@@ -383,6 +385,7 @@ local function retryMissingArt(id, attempt)
     end
     pendingArtRetry = retry
     C_Timer.After(delay, retry)
+    return true
 end
 
 function M:SetMap(id, fromHistory, retryAttempt)
@@ -400,6 +403,18 @@ function M:SetMap(id, fromHistory, retryAttempt)
     local layers = C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
     local L1 = layers and layers[1]
     local textures = L1 and C_Map and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(id, 1)
+    local missingArt = not L1 or not textures or #textures == 0
+    if missingArt then
+        local wasReady = artReady
+        artReady = false
+        art:Hide()
+        arrow:Hide()
+        updateCoords(nil, nil)
+        if wasReady then
+            if QG.QuestBlob then QG.QuestBlob:Hide() end
+            if QG.MapIcons then QG.MapIcons:RefreshLog() end
+        end
+    end
     for _, t in ipairs(tiles) do t:Hide() end
     local crumbStr = crumbRich(id)
     if QG:Get("zoneLevels") and QG.ZoneLevels and QG.ZoneLevels.ForMap then
@@ -413,13 +428,13 @@ function M:SetMap(id, fromHistory, retryAttempt)
     if M.onMapChanged then pcall(M.onMapChanged, id) end
     local i = info(id)
     if nav.up then nav.up:SetEnabled(i and i.parentMapID and i.parentMapID > 0 or false) end
-    if not L1 or not textures or #textures == 0 then
-        emptyText:Show(); art:Hide()
-        retryMissingArt(id, retryAttempt or 1)
+    if missingArt then
+        local retrying = retryMissingArt(id, retryAttempt or 1)
+        QG.SafeSetText(statusText, retrying and "Loading map…" or "No map for this area.")
+        statusText:Show()
         return
     end
     pendingArtRetry = nil
-    emptyText:Hide(); art:Show()
     -- fill the frame: size to the map's own aspect, crop the rare odd one
     local bw, bh = box:GetWidth(), box:GetHeight()
     -- 1.6.2: the stock map tiles include a parchment frame around the
@@ -458,6 +473,9 @@ function M:SetMap(id, fromHistory, retryAttempt)
         t:Show()
     end
     drawOverlays(id, L1, scale)
+    artReady = true
+    statusText:Hide()
+    art:Show()
     self:RefreshPins(); updateArrow()
     QG:Fire("LOG_MAP_CHANGED", mapID)
 end
@@ -501,6 +519,7 @@ function M:SelectQuestInMap(questID)
 end
 function M:Here() self:SetMap(bestPlayerMap() or mapID or 947) end
 function M:GetMapID() return mapID end
+function M:IsArtReady() return artReady end
 function M:GetArt() return art, pinLayer, mapID end
 function M:GetForeignHost() return foreignHost end
 
@@ -598,7 +617,7 @@ function M:ResetZoom()
 end
 
 M.host = "log"
-function M:Rehost(kind, parent, mapInset, x, y, w, hostWin)
+function M:Rehost(kind, parent, mapInset, x, y, w, hostWin, deferMap)
     if not box or not nav then return false end
     if M.host ~= kind then
         if kind == "map" then
@@ -616,6 +635,9 @@ function M:Rehost(kind, parent, mapInset, x, y, w, hostWin)
     nav:SetParent(parent)
     nav:ClearAllPoints(); nav:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     if w then nav:SetWidth(w) end
+    -- On M open the caller selects its destination immediately after
+    -- reparenting. Keep the previous L canvas hidden until that draw.
+    if deferMap then art:Hide() end
     box:SetParent(mapInset)
     -- beta.33.3: the M window uses a slim trim so the map fills the window
     local pad = (kind == "map") and (M.MAP_PAD or 6) or 24
@@ -628,7 +650,7 @@ function M:Rehost(kind, parent, mapInset, x, y, w, hostWin)
     -- the M window has its own clickable crumb row; the L window keeps this one
     if nav.crumbBtn then nav.crumbBtn:SetShown(kind ~= "map") end
     if nav.SetFrameLevel and parent.GetFrameLevel then pcall(nav.SetFrameLevel, nav, (parent:GetFrameLevel() or 1) + 5) end
-    if mapID then self:SetMap(mapID, true) end
+    if mapID and not deferMap then self:SetMap(mapID, true) end
     return true
 end
 function M:HostWindow()
@@ -643,7 +665,7 @@ function QG.MapCanvasShown()
     return false
 end
 function M:CursorMapXY()
-    if not art or not mapID then return nil end
+    if not artReady or not art:IsShown() then return nil end
     local nx, ny = cursorXY()
     if not nx or nx <= 0 or ny <= 0 or nx >= 1 or ny >= 1 then return nil end
     return nx, ny
@@ -804,8 +826,11 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     local rim = CreateFrame("Frame", nil, box)
     rim:SetAllPoints(); rim:SetFrameLevel(art:GetFrameLevel() + 20)
     if QG.PassMouse then QG.PassMouse(rim); QG.PassMouse(box) end
-    emptyText = QG.CreateFontString(rim, "OVERLAY", "QGLogQuest"); emptyText:SetPoint("CENTER")
-    QG.SafeSetText(emptyText, "No map for this area."); emptyText:SetTextColor(ICE[1], ICE[2], ICE[3])
+    statusText = QG.CreateFontString(rim, "OVERLAY", "QGLogQuest")
+    statusText:SetPoint("CENTER")
+    statusText:SetTextColor(ICE[1], ICE[2], ICE[3])
+    statusText:Hide()
+    art:Hide()
 
     local tick, lastName = 0, false
     art:SetScript("OnLeave", function()

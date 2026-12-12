@@ -53,6 +53,7 @@ selected=nil
 marker:OnClick("RightButton")
 check(waypoint and waypoint.questId==42 and not selected,"fallback right-click sets a waypoint without selecting the quest")
 debug.setupvalue(map.RefreshPins,assert(upvalue(map.RefreshPins,"art")),CreateFrame())
+debug.setupvalue(map.RefreshPins,assert(upvalue(map.RefreshPins,"artReady")),true)
 debug.setupvalue(makePin,assert(upvalue(makePin,"pinLayer")),CreateFrame())
 debug.setupvalue(map.RefreshPins,assert(upvalue(map.RefreshPins,"pinLayer")),CreateFrame())
 map.GetArtRect=function() return nil,100,100 end

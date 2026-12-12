@@ -255,13 +255,13 @@ end
 ------------------------------------------------------------------------
 -- Moving the canvas in and out
 ------------------------------------------------------------------------
-local function takeCanvas()
+local function takeCanvas(deferMap)
     local M = QG.LogMap
     if not (M and M.Rehost) then return false end
     M.onCoords, M.onCursor = onCoords, onCursor
     M.onMapChanged = function(id) if M.host == "map" then MW.UpdateCrumb(id) end end
     M.MAP_PAD = PAD
-    local ok = M:Rehost("map", win, mapInset, navInset, -titleRow, MAP_W + 2 * PAD, win)
+    local ok = M:Rehost("map", win, mapInset, navInset, -titleRow, MAP_W + 2 * PAD, win, deferMap)
     return ok
 end
 local function giveBack()
@@ -435,7 +435,7 @@ local function build()
         local cdb = charDB()
         if not cdb.v333 then cdb.v333 = true; cdb.pos = nil end
         if not (self.IsDragging and self:IsDragging()) then pcall(applyPos) end
-        takeCanvas()
+        takeCanvas(true)
         local M = QG.LogMap
         local target = self.openTo
         self.openTo = nil

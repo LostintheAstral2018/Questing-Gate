@@ -1270,7 +1270,8 @@ function MI:RefreshLog(force)
     -- window is closed. Hide leftover pins / RareScanner mirrors
     -- cheaply; do not call RequestRareRefresh (that used to walk
     -- RS on every dirty tick with the window shut).
-    if not logWindowShown() then
+    local M = QG.LogMap
+    if not logWindowShown() or (M and M.IsArtReady and not M:IsArtReady()) then
         hideFrom(logPins, 1)
         if hideAreas then hideAreas() end
         if QG.Compat and QG.Compat.HideRarePins then
@@ -1281,7 +1282,6 @@ function MI:RefreshLog(force)
         if QG._perf then QG._perf.logSkip = (QG._perf.logSkip or 0) + 1 end
         return
     end
-    local M = QG.LogMap
     if not M or not M.GetArt then hideFrom(logPins, 1); hideAreas() return end
     local art, w, h
     if M.GetArtRect then
