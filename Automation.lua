@@ -163,6 +163,14 @@ local function turnInCosts()
     end
 end
 
+local function pauseForTurnInCost()
+    if not QG:Get("stopForCost") then return false end
+    local cost = turnInCosts()
+    if not cost then return false end
+    QG:Print("paused: this turn-in takes " .. cost .. ". Finish it yourself if you're happy to.")
+    return true
+end
+
 local function isRepeatFrequency(freq)
     if not freq then return false end
     local F = Enum.QuestFrequency
@@ -367,13 +375,7 @@ end)
 local function handleProgress()
     if not QG:Get("autoTurnIn") then return end
     if not IsQuestCompletable() then return end
-    if QG:Get("stopForCost") then
-        local cost = turnInCosts()
-        if cost then
-            QG:Print("paused: this turn-in takes " .. cost .. ". Finish it yourself if you're happy to.")
-            return
-        end
-    end
+    if pauseForTurnInCost() then return end
     trace("CompleteQuest", offerID())
     CompleteQuest()
 end
@@ -554,10 +556,7 @@ function QG.HandleQuestComplete()
         end
         if (QG.Paused and QG:Paused()) or (InCombatLockdown and InCombatLockdown()) then return end
         if not QG:Get("autoTurnIn") then return end
-        if QG:Get("stopForCost") and GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0 then
-            QG:Print("paused: this turn-in costs gold.")
-            return
-        end
+        if pauseForTurnInCost() then return end
         if n == 0 then
             if GetQuestReward then
                 trace("GetQuestReward", id)
@@ -598,7 +597,7 @@ function QG.HandleQuestComplete()
             if lastPickedQuest == id then return end
             if (QG.Paused and QG:Paused()) or not QG:Get("autoTurnIn") or not QG:Get("smartRewardPick") then return end
             if not rewardPanelStillOpen() then return end
-            if QG:Get("stopForCost") and GetQuestMoneyToGet and (GetQuestMoneyToGet() or 0) > 0 then return end
+            if pauseForTurnInCost() then return end
             -- Re-score at the point of action. Never pick from incomplete item information.
             local latest, whyNow, itemNow, _, ready = QG.HighlightBestQuestReward()
             if not latest or ready ~= true then
