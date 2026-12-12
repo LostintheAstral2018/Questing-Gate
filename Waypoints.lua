@@ -65,9 +65,10 @@ function W.PlayerWorld()
 end
 
 function W.Distance()
-    if not current then return nil end
+    local destination = W.Get()
+    if not destination then return nil end
     local px, py, pi = W.PlayerWorld()
-    local dx, dy, di = W.WorldPos(current.mapID, current.x, current.y)
+    local dx, dy, di = W.WorldPos(destination.mapID, destination.x, destination.y)
     if not px or not dx then return nil end
     if pi and di and pi ~= di then return nil, "other continent" end
     local H = hbd()
@@ -83,9 +84,10 @@ end
 function W.Bearing()
     -- Radians, 0 = north, clockwise, compatible with GetPlayerFacing
     -- after subtracting facing for the arrow texture (which points up).
-    if not current then return nil end
+    local destination = W.Get()
+    if not destination then return nil end
     local px, py, pi = W.PlayerWorld()
-    local dx, dy, di = W.WorldPos(current.mapID, current.x, current.y)
+    local dx, dy, di = W.WorldPos(destination.mapID, destination.x, destination.y)
     if not px or not dx then return nil end
     if pi and di and pi ~= di then return nil end
     local H = hbd()
@@ -150,7 +152,27 @@ local function fmtDist(d)
 end
 
 function W.Get()
+    local T = QG.TomTom
+    if current and current.tomtomUID and T and T.Owns then
+        local owned, valid = T.Owns(current.tomtomUID)
+        if not owned then return nil end
+        return current, valid
+    end
     return current
+end
+
+local function discardCurrent()
+    current, lastDist = nil, nil
+    if frame then frame:Hide() end
+    if ticker and ticker.SetScript then ticker:SetScript("OnUpdate", nil) end
+end
+
+-- Direct sends still let TomTom handle navigation and arrival. Store
+-- their destination here so status and cancel address the same point.
+function W.AdoptTomTom(questID, mapID, x, y, title, uid)
+    discardCurrent()
+    current = { mapID = mapID, x = x, y = y, title = title, handedOff = true,
+        tomtomUID = uid, directTomTom = true, pinQuests = questID and { [questID] = true } or nil }
 end
 
 function W.ArrivalYards()
@@ -159,20 +181,30 @@ end
 
 function W.Clear(reason)
     local had = current
-    if had and had.tomtomUID and QG.TomTom and QG.TomTom.Clear then
-        QG.TomTom.Clear(had.tomtomUID)
+    if reason == "arrived" and (not W.Get() or had.directTomTom) then return nil, false end
+    local clearedTomTom, reasonBlocked = false, nil
+    local clearTomTom = QG.TomTom and QG.TomTom.Clear
+    if clearTomTom then
+        if reason == "cancelled" then
+            -- Explicit cancellation also covers points sent from the tracker.
+            clearedTomTom, reasonBlocked = clearTomTom()
+        elseif had and had.tomtomUID then
+            clearedTomTom, reasonBlocked = clearTomTom(had.tomtomUID)
+        end
     end
-    current, lastDist = nil, nil
-    if frame then frame:Hide() end
-    if ticker and ticker.SetScript then ticker:SetScript("OnUpdate", nil) end
-    if had and QG.Print then
+    if reasonBlocked then
+        if reason == "cancelled" and QG.Print then QG:Print(reasonBlocked) end
+        return had, false, reasonBlocked
+    end
+    discardCurrent()
+    if (had or clearedTomTom) and QG.Print then
         if reason == "arrived" then
             QG:Print("you have arrived" .. (had.title and (": " .. had.title) or ".") )
         elseif reason == "cancelled" then
             QG:Print("waypoint cleared.")
         end
     end
-    return had
+    return had, clearedTomTom
 end
 
 function W.Set(mapID, x, y, title, opts)
@@ -196,22 +228,22 @@ function W.Set(mapID, x, y, title, opts)
             return previous, previous.handedOff
         end
     end
-    current = { mapID = mapID, x = x, y = y, title = title or "Waypoint", handedOff = false, noHandoff = opts.noHandoff and true or false }
+    -- Keep the existing destination if TomTom rejects its removal.
+    -- Drawing a local fallback in that case would leave two arrows.
+    local handed, uid, reason
+    if canHandoff then
+        handed, uid, reason = QG.TomTom.Send(nil, mapID, x, y, title or "Waypoint",
+            {silent = opts.silent, managedByWay = true})
+    elseif previous and previous.tomtomUID and QG.TomTom and QG.TomTom.Clear then
+        local cleared
+        cleared, reason = QG.TomTom.Clear(previous.tomtomUID)
+    end
+    if reason then return nil, reason end
+    handed = handed and true or false
+    current = { mapID = mapID, x = x, y = y, title = title or "Waypoint",
+        handedOff = handed, tomtomUID = uid, noHandoff = opts.noHandoff and true or false }
     lastDist = nil
     if ticker and wayOnUpdate then ticker:SetScript("OnUpdate", QG.GuardOnUpdate("Waypoints.lua:186", wayOnUpdate)) end
-    -- Handoff to TomTom when it is installed and willing.
-    local handed = false
-    if canHandoff then
-        local ok, uid = QG.TomTom.Send(nil, mapID, x, y, current.title, {silent = opts.silent})
-        if ok then
-            handed = true
-            current.handedOff = true
-            current.tomtomUID = uid
-        end
-    end
-    if not handed and previous and previous.tomtomUID and QG.TomTom and QG.TomTom.Clear then
-        QG.TomTom.Clear(previous.tomtomUID)
-    end
     local showOurs = QG:Get("waypointArrow") ~= false and not handed
     if showOurs then
         ensure():Show()
@@ -223,7 +255,7 @@ function W.Set(mapID, x, y, title, opts)
     elseif frame then
         frame:Hide()
     end
-    if QG.Print and not opts.silent and not handed then
+    if current and QG.Print and not opts.silent and not handed then
         QG:Print("waypoint set" .. (current.title and (": " .. current.title) or "") .. ". Right-click the arrow or /qg way clear to drop it.")
     end
     return current, handed
@@ -247,6 +279,7 @@ function W.SetFromEntry(e)
         mapID = QG.SV(C_Map.GetBestMapForUnit("player"))
     end
     local waypoint, handed = W.Set(mapID, x, y, title)
+    if not waypoint and type(handed) == "string" and QG.Print then QG:Print(handed) end
     if waypoint and e.questId then
         local quests = { [e.questId] = true }
         for _, member in ipairs(e.members or {}) do
@@ -266,10 +299,8 @@ QG:RegisterEvent("QUEST_REMOVED", function(id)
 end)
 
 function W.Tick()
-    if not current then
-        if frame then frame:Hide() end
-        return
-    end
+    if not W.Get() then discardCurrent(); return end
+    if current.directTomTom then return end
     if current.handedOff then
         -- TomTom owns the arrow. We still watch arrival so we can clear.
         local d = W.Distance()
@@ -359,22 +390,20 @@ function W.Slash(input)
     local rest = (input or ""):gsub("^%s*[Ww]ay%s*", ""):gsub("^%s+", ""):gsub("%s+$", "")
     local low = rest:lower()
     if low == "clear" or low == "off" or low == "cancel" then
-        if current then W.Clear("cancelled") else
-            if QG.Print then QG:Print("no waypoint is set.") end
-        end
+        local had, clearedTomTom, reason = W.Clear("cancelled")
+        if not had and not clearedTomTom and not reason and QG.Print then QG:Print("no waypoint is set.") end
         return
     end
-    if low == "status" or low == "" and current and rest == "status" then
-        -- fall through
-    end
     if low == "status" then
-        if not current then
+        local destination, valid = W.Get()
+        if not destination then
             if QG.Print then QG:Print("no waypoint is set. /qg way, or right-click a map pin.") end
             return
         end
         local d = W.Distance()
         if QG.Print then
-            QG:Print((current.title or "Waypoint") .. " — " .. (d and fmtDist(d) or "unknown distance") .. ".")
+            local prefix = destination.directTomTom and valid == nil and "Last destination sent to TomTom: " or ""
+            QG:Print(prefix .. (destination.title or "Waypoint") .. " — " .. (d and fmtDist(d) or "unknown distance") .. ".")
         end
         return
     end

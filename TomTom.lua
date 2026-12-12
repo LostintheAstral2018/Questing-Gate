@@ -8,11 +8,44 @@ local T = QG.TomTom
 -- Keep only our current destination. Never remove a point created by the
 -- player or another addon, and do not rely on TomTom's global clear commands.
 local ownedUID, ownedTomTom, ownedQuestID
+local callbackProvider
+
+local function forgetWaypoint()
+    ownedUID, ownedTomTom, ownedQuestID = nil, nil, nil
+end
+
+local function waypointValidity(provider, uid)
+    if type(provider.IsValidWaypoint) ~= "function" then return nil end
+    local ok, valid = pcall(provider.IsValidWaypoint, provider, uid)
+    if ok and type(valid) == "boolean" then return valid end
+end
+
+local function watchRemoval(provider)
+    if callbackProvider == provider or type(provider.RegisterCallback) ~= "function" then return end
+    local ok = pcall(provider.RegisterCallback, T, "WaypointRemoved", function(_, uid)
+        if ownedTomTom == provider and ownedUID == uid then forgetWaypoint() end
+    end)
+    if ok then callbackProvider = provider end
+end
+
 function T.Clear(uid)
     if not ownedUID or (uid ~= nil and uid ~= ownedUID) then return false end
-    local ok = pcall(ownedTomTom.RemoveWaypoint, ownedTomTom, ownedUID)
-    if ok then ownedUID, ownedTomTom, ownedQuestID = nil, nil, nil end
-    return ok
+    local provider, oldUID = ownedTomTom, ownedUID
+    if waypointValidity(provider, oldUID) == false then
+        forgetWaypoint()
+        return true
+    end
+    local ok, removed = pcall(provider.RemoveWaypoint, provider, oldUID)
+    -- The supported API returns nil on success. An explicit rejection
+    -- or a point still present after the call must block replacement.
+    if ownedTomTom == provider and ownedUID == oldUID then
+        local valid = waypointValidity(provider, oldUID)
+        if valid == true or (valid == nil and (not ok or removed == false)) then
+            return false, "TomTom could not remove the previous waypoint."
+        end
+        forgetWaypoint()
+    end
+    return true
 end
 
 QG:RegisterEvent("QUEST_REMOVED", function(id)
@@ -65,7 +98,13 @@ local function firstSpot(questId)
 end
 
 function T.Owns(uid)
-    return uid ~= nil and uid == ownedUID and ownedTomTom == _G.TomTom
+    if uid == nil or uid ~= ownedUID or ownedTomTom ~= _G.TomTom then return false end
+    local valid = waypointValidity(ownedTomTom, uid)
+    if valid == false then
+        forgetWaypoint()
+        return false
+    end
+    return true, valid
 end
 
 function T.Send(questId, mapID, x, y, title, options)
@@ -95,10 +134,21 @@ function T.Send(questId, mapID, x, y, title, options)
     local opts = { title = title, persistent = false, minimap = true, world = true, crazy = true, from = "Questing Gate", source = "Questing Gate" }
     -- Remove our old point before adding another. If cleanup fails, do not
     -- add a second marker and let the caller use Questing Gate's own arrow.
-    if ownedUID and not T.Clear() then
-        announce("TomTom could not replace the previous waypoint.")
-        return false
+    if ownedUID then
+        local cleared, reason = T.Clear()
+        if not cleared then
+            if not options.managedByWay then announce(reason) end
+            return false, nil, reason
+        end
     end
+    if type(TT.WaypointExists) == "function" then
+        local ok, exists = pcall(TT.WaypointExists, TT, mapID, x01, y01, title)
+        if ok and exists == true then
+            announce("TomTom already has a waypoint with this title and location.")
+            return false
+        end
+    end
+    watchRemoval(TT)
     local ok, uid
     if TT.AddWaypoint then
         ok, uid = pcall(TT.AddWaypoint, TT, mapID, x01, y01, opts)
@@ -108,6 +158,9 @@ function T.Send(questId, mapID, x, y, title, options)
     end
     if ok and uid then
         ownedUID, ownedTomTom, ownedQuestID = uid, TT, questId
+        if not options.managedByWay and QG.Way and QG.Way.AdoptTomTom then
+            QG.Way.AdoptTomTom(questId, mapID, x01, y01, title, uid)
+        end
     end
     if ok and uid and TT.SetCrazyArrow then
         pcall(TT.SetCrazyArrow, TT, uid, 15, title)
