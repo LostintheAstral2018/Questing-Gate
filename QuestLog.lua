@@ -2432,7 +2432,7 @@ local function makeAtlas(parent)
     note:SetWordWrap(true)
     if note.SetJustifyV then note:SetJustifyV("TOP") end
     note:SetJustifyH("LEFT")
-    QG.SafeSetText(note, "Estimated quest XP. Travel time is not included.")
+    local estimateNote = "Estimated quest XP. Travel time is not included."
 
     local cards = {}
     for i = 1, 2 do
@@ -2489,8 +2489,14 @@ local function makeAtlas(parent)
             progress = planner.QuestsToLevelText and planner.QuestsToLevelText()
             if not progress and planner.TimeToLevelText then progress = planner.TimeToLevelText() end
             local ready = QG.Data and QG.Data.indexed
-            QG.SafeSetText(summary, progress or (not ready and "Quest information is still loading."
-                or (#hubs == 0 and "No suitable areas found for your character." or "Areas with quests you can pick up now.")))
+            if ready and #hubs == 0 then
+                QG.SafeSetText(summary, "No suitable areas found for your character.")
+                QG.SafeSetText(note, progress or "")
+            else
+                QG.SafeSetText(summary, progress or (not ready and "Quest information is still loading."
+                    or "Areas with quests you can pick up now."))
+                QG.SafeSetText(note, estimateNote)
+            end
         end
         for i, card in ipairs(cards) do
             local hub = hubs[i]
