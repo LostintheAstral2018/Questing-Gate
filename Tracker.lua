@@ -189,11 +189,7 @@ local function BTN()
             -- beta.33: the clicked quest becomes the map's active quest
             if QG.SetActiveQuest and not IsShiftKeyDown() then QG.SetActiveQuest(id) end
             if IsShiftKeyDown() then
-                if C_QuestLog and C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(id) then
-                    pcall(C_QuestLog and C_QuestLog.RemoveQuestWatch, id)
-                elseif RemoveQuestWatch then
-                    pcall(RemoveQuestWatch, id)
-                end
+                if QG.TrackerMenu then QG.TrackerMenu.StopTracking(id) end
                 return
             end
             if QG.OpenQuestLog then return QG:OpenQuestLog(id) end

@@ -226,7 +226,8 @@ end
 
 local function titleFromIndex(i)
     if GetQuestLogTitle then
-        local title, level, suggested, isHeader, isCollapsed, isComplete, frequency, questID = okp(GetQuestLogTitle, i)
+        local ok, title, level, suggested, isHeader, isCollapsed, isComplete, frequency, questID = pcall(GetQuestLogTitle, i)
+        if not ok then return nil end
         if questID then
             return {
                 title = title, level = level, isHeader = isHeader, isCollapsed = isCollapsed,

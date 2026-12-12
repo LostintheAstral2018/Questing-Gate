@@ -101,6 +101,19 @@ local function confirmAbandon(id)
 end
 TM.ConfirmAbandon = confirmAbandon
 
+function TM.StopTracking(id)
+    if not id then return end
+    if C_QuestLog and C_QuestLog.RemoveQuestWatch then
+        pcall(C_QuestLog.RemoveQuestWatch, id)
+    elseif RemoveQuestWatch then
+        local index = QG.QuestLogIndex(id)
+        local row = index and index > 0 and QG.QuestLogInfo(index)
+        if not row or row.isHeader or row.questID ~= id then return end
+        pcall(RemoveQuestWatch, index)
+    end
+    if QG.RefreshTracker then QG:RefreshTracker() end
+end
+
 -- Entries in order. enabled(id) may return false (shown dimmed).
 TM.ITEMS = {
     { text = "Set as active quest", run = function(id) if QG.SetActiveQuest then QG.SetActiveQuest(id) end end },
@@ -112,11 +125,7 @@ TM.ITEMS = {
     end },
     { text = "Share with party", run = TM.Share,
       enabled = function(id) return not inCombat() and inGroup() and pushable(id) end },
-    { text = "Stop tracking", run = function(id)
-        if C_QuestLog and C_QuestLog.RemoveQuestWatch then pcall(C_QuestLog.RemoveQuestWatch, id)
-        elseif RemoveQuestWatch then local i = logIndex(id); if i then pcall(RemoveQuestWatch, i) end end
-        if QG.RefreshTracker then QG:RefreshTracker() end
-    end },
+    { text = "Stop tracking", run = TM.StopTracking },
     { text = "Abandon quest...", run = confirmAbandon, danger = true,
       enabled = function() return not inCombat() end },
 }
