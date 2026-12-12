@@ -451,7 +451,9 @@ local function refreshSession(f, w)
     local route = f.sessionRoute
     local stops = PL.SessionStops(route, f.sessionMinutes)
     local status
-    if not route then
+    if f.sessionWaitingForIndex then
+        status = "Quest information is still loading."
+    elseif not route then
         status = "Your position or quest data is unavailable. Try Refresh once both are ready."
     elseif #route.stops == 0 then
         status = "No nearby stops with known locations were found for quests in your log."
@@ -492,6 +494,12 @@ local function refreshSession(f, w)
     fitScroll(f, y + 12)
 end
 
+local function rebuildSession(f)
+    local route, data = QG.Route, QG.Data
+    f.sessionWaitingForIndex = data and not data.indexed
+    f.sessionRoute = data and data.indexed and route and route.Build(nil, true) or nil
+end
+
 function PL.RefreshRecommendations()
     local f = recommendationWindow
     if not (f and f:IsShown()) then return end
@@ -500,6 +508,7 @@ function PL.RefreshRecommendations()
     f.intro:SetShown(not f.sessionOpen)
     if f.session then f.session:SetShown(f.sessionOpen == true) end
     if f.sessionOpen then
+        if f.sessionWaitingForIndex and QG.Data and QG.Data.indexed then rebuildSession(f) end
         for _, row in ipairs(f.rows) do row:Hide() end
         refreshSession(f, w)
         return
@@ -567,11 +576,6 @@ local function fitRecommendations(f)
     local h = math.max(330, math.min(700, height - 40))
     f:SetSize(w, h)
     f:SetScale(math.min(1, math.max(0.1, (width - 40) / w), math.max(0.1, (height - 40) / h)))
-end
-
-local function rebuildSession(f)
-    local route, data = QG.Route, QG.Data
-    f.sessionRoute = data and data.indexed and route and route.Build(nil, true) or nil
 end
 
 local function buildSession(f)
