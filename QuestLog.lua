@@ -2210,7 +2210,7 @@ end)
 -- the list view still paints every mark in the zone.
 function QG.GetSelectedQuest()
     if not current then return nil end
-    if win and win.page == "details" then return current end
+    if win and win:IsShown() and win.page == "details" then return current end
     return nil
 end
 
