@@ -493,23 +493,28 @@ local function isCollapsed()
     return wantTempFold()
 end
 
-local function questTimeLeft(questID, logIndex)
+local function questTimeLeft(questID, logIndex, existingTimer)
+    local reportedZero
     if C_QuestLog then
         if C_QuestLog.GetTimeLeftSeconds then
             local ok, sec = pcall(C_QuestLog and C_QuestLog.GetTimeLeftSeconds, questID)
             if ok and type(sec) == "number" and sec > 0 then return sec end
+            if ok and type(sec) == "number" and sec == 0 then reportedZero = true end
         end
         if C_QuestLog.GetQuestTimeLeftSeconds then
             local ok, sec = pcall(C_QuestLog and C_QuestLog.GetQuestTimeLeftSeconds, questID)
             if ok and type(sec) == "number" and sec > 0 then return sec end
+            if ok and type(sec) == "number" and sec == 0 then reportedZero = true end
         end
     end
     -- Some clients accept a log index. We never SelectQuestLogEntry (it has side effects).
     if GetQuestLogTimeLeft and logIndex then
         local ok, sec = pcall(GetQuestLogTimeLeft, logIndex)
         if ok and type(sec) == "number" and sec > 0 then return sec end
+        if ok and type(sec) == "number" and sec == 0 then reportedZero = true end
     end
-    return nil
+    -- Only a row already known to be timed can display an expired sample.
+    if existingTimer and reportedZero then return 0 end
 end
 
 local function fmtTime(sec)
@@ -1562,7 +1567,7 @@ QG:On("LOGIN", function()
         if acc < 1 then return end
         acc = 0
         for _, e in ipairs(timerLines) do
-            local sec = questTimeLeft(e.questID, e.logIndex)
+            local sec = questTimeLeft(e.questID, e.logIndex, true)
             if sec and e.fs and e.fs.SetText then
                 QG.SafeSetText(e.fs, fmtTime(sec))
                 if sec < 60 then e.fs:SetTextColor(1, 0.25, 0.22)
