@@ -181,7 +181,7 @@ end
 
 local function inLog(id)
     if not id then return false end
-    if justTurnedIn[id] then return false end
+    if QG.QuestTurnInConfirmed(id) then return false end
     if justAccepted[id] then return true end
     return apiInLog(id)
 end
