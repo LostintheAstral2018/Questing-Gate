@@ -1,0 +1,20 @@
+Questing Gate 2.0.8.4 - guide, map and quest reliability fixes
+
+- Larger leveling guide with scrolling instructions and always-visible navigation buttons.
+- The illustrated guide now controls guide-only quest acceptance, tracker instructions, party step sharing and its own arrow. Saved progress in both guide formats is preserved.
+- Fixed a freeze when several guide destinations are close together.
+- Corrected minimap marker directions, rotation, scaling and mouse matching. Decorations follow button visibility and map size. Disabling the skin during combat restores the previous layout after combat ends. Native coordinate text is left alone.
+- Missing map information no longer produces guessed marker distances.
+- Abandon and share actions stop if the requested quest cannot be selected, instead of acting on a different selected quest.
+- Corrected prerequisite, parent-quest and source-item handling. Objective progress no longer borrows an unrelated unfinished objective.
+- Prevented older background quest searches from mixing into newer results.
+- Party quest updates are accepted only from current party members and must arrive as a complete, bounded update.
+- Includes the earlier Train All and RareScanner fixes, and removal of old Questing Gate TomTom markers when destinations change. Other addons' markers are preserved.
+
+Compatibility: WoW Forever 1.60.1. QuestieDB is required. Existing integrations and saved data are preserved; no reset is required. Reload the game interface after updating.
+
+Limits: the illustrated guide does not automate flight or inn binding; it now prevents the hidden legacy route from doing those actions. Focused checks use simulated game calls. Actual in-game appearance, protected actions and live party behavior still require confirmation.
+
+Known remaining limitation: profession specialization/tier filtering and dedicated hidden, spell and reputation objective map markers are not fully implemented. Their database information is preserved. This release does not claim complete QuestieDB feature parity.
+
+New checks: 103 focused assertions passed across the changed quest, guide and minimap paths. Previously passed unchanged checks were not repeated.

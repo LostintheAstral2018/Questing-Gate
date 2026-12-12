@@ -1,0 +1,5 @@
+# Questing Gate 2.0.8.18
+
+- Clear a flight countdown if takeoff never starts, without saving a false flight time. Only the game’s taxi state confirms takeoff.
+- Show the full guide note on hover and open the guide on click.
+- Shorten profession reminders and exclude dismissed reminders from the remaining count. Full details remain available on hover.

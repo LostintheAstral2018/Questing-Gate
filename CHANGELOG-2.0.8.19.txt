@@ -1,0 +1,4 @@
+# Questing Gate 2.0.8.19
+
+- Keep dungeon names and readiness summaries readable in narrow quest lists. Empty checklists explain whether preparation data is unavailable or no entries match the character.
+- Cancel queued repeat skips when a different movie starts, a cutscene ends or restarts, or the player pauses automation or turns repeat skipping off.

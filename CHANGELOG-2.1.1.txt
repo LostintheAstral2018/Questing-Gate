@@ -1,0 +1,15 @@
+# Questing Gate 2.1.1
+
+- The Quest Log now uses individual gold-edged quest cards. The illustrated planning strip has a compass and larger recommendations. Browse shares the Atlas styling.
+- The World Map keeps the game’s real geography and adds engraved trim and a clearer toolbar. The minimap uses a wider ornate ring and a curved banner for the live zone name.
+- The tracker makes objectives and route hints clearer. The target card keeps useful actions close to the portrait.
+- The leveling guide opens wider when it fits, with a real objective progress bar, illustrated guide choices, and a compact layout for small displays. Where matching artwork is unavailable, the guide can show the game’s map.
+- Dungeon Preparation shows known entrances on the game map where supported. Showing it in the Quest Log is still optional and off by default.
+- The native and standalone settings pages are easier to read and still change the same preferences.
+
+- Quest cards, planner recommendations and minimap now use layered gold relief, and the planner uses a painted twilight background.
+
+- The planner has a framed violet painted inset, wrapped summary note, and angled gold recommendation cards. The guide and Dungeon Preparation use the matching frames.
+
+- The guide avoids repeating its full route check during level-ups. Quest loot updates progress without reloading all quest data.
+- Nearby enemy quest markers update together. Minimap pins move without redrawing unchanged artwork.

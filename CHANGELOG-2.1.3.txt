@@ -1,0 +1,6 @@
+Questing Gate 2.1.3
+
+- The minimap spaces controls using the real clock width and leaves room for the zone banner, north marker and native coordinates. It keeps the native zoom buttons together when space permits. Protected minimap controls remain at their native positions.
+- Ordinary quest objective updates check current-step progress without searching the full guide. Level-ups, quest membership changes and eligibility changes still re-evaluate the route.
+
+Includes the earlier visual and feature work in the 2.1.2 review build. See BIBLE.md for the cumulative changes.

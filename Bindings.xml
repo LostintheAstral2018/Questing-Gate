@@ -1,0 +1,12 @@
+<Bindings>
+    <Binding name="QUESTINGGATE_TOGGLELOG" header="QUESTINGGATE" category="ADDONS">
+        QuestingGate_ToggleLogBinding();
+    </Binding>
+    <Binding name="QUESTINGGATE_TOGGLEMAP" category="ADDONS">
+        QuestingGate_ToggleMapBinding();
+    </Binding>
+    <Binding name="CLICK QuestingGateItemButton1:LeftButton" category="ADDONS">
+    </Binding>
+    <Binding name="CLICK QuestingGateTargetButton:LeftButton" category="ADDONS">
+    </Binding>
+</Bindings>

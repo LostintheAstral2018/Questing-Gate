@@ -1,0 +1,9 @@
+# Questing Gate 2.1.0-beta.1
+
+- Added illustrated leveling paths for Dwarf, Gnome, Night Elf, Tauren, Troll, Undead, and both Skyborne factions. The existing Human and Orc guides are preserved.
+- The Quest Log can show the active illustrated guide below its own recommendations and turn-in order. The switch lives under Leveling guides and starts off. The heading opens the full guide.
+- Made settings descriptions clearer, especially for automatic actions, gold costs, shop confirmations, and map marks.
+
+## In-game checks still open
+
+The guide paths, Quest Log switch, and settings changes passed focused checks outside the game. The full routes have not been played through in WoW Forever. On the Horde Skyborne route, The Grand Skyseer and Confront Lorthuna have conflicting race records. The guide keeps your place and explains where to check for an offer or continue with the Horde story if the quest is unavailable.

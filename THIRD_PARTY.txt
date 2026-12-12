@@ -1,0 +1,71 @@
+Third-party libraries bundled with Questing Gate
+================================================
+
+Questing Gate itself is All Rights Reserved (Lost in the Astral LLC, 2026).
+The libraries below keep their own licences. Their copyright notices are
+reproduced here as required. None of this code is from Questie, and
+Questie's modified HereBeDragons is not used.
+
+----------------------------------------------------------------
+HereBeDragons 2.0 and HereBeDragons-Pins 2.0
+Author: Hendrik "Nevcairiel" Leppkes <h.leppkes@gmail.com>
+Source: https://github.com/Nevcairiel/HereBeDragons
+Upstream commit bundled: 90a7b2d8c065010dfb866e2b6bd56f5bc930029b
+  (master, includes Forever world-map data; library MINOR 35 / Pins 17;
+   TOC Interface list includes 16001)
+Licence: BSD
+
+Copyright (c) Hendrik Leppkes
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions
+are met:
+
+1. Redistributions of source code must retain the above copyright
+   notice, this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright
+   notice, this list of conditions and the following disclaimer in the
+   documentation and/or other materials provided with the distribution.
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived
+   from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS
+FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT,
+INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING,
+BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
+LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
+ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.
+
+Questing Gate edits to the bundled copies (only these):
+  * HereBeDragons-2.0.lua: if WOW_PROJECT_CAMELOT is missing but the
+    interface version is 16000–16999, treat the session as Forever so
+    the Classic map hierarchy is used. Upstream already handles a
+    correct Camelot project ID.
+  * HereBeDragons-Pins-2.0.lua: register the data provider only when
+    WorldMapFrame exists, and retry on ADDON_LOADED / PLAYER_LOGIN;
+    do not error if the map is not loaded at file time.
+  * Both files (secret-value hotfix): player position, facing,
+    minimap zoom and view radius are passed through Questing Gate's
+    secret-value filter (a "secret" value counts as unknown), the
+    minimap pin update skips a frame when the zoom is unknown, and the
+    per-frame OnUpdate stops itself after its first error.
+
+----------------------------------------------------------------
+LibStub
+Authors: Kaelten, Cladhaire, ckknight, Mikk, Ammo, Nevcairiel, joshborke
+http://www.wowace.com/wiki/LibStub
+Licence: Public Domain ("LibStub is hereby placed in the Public Domain")
+
+----------------------------------------------------------------
+CallbackHandler-1.0
+Author: Nevcairiel (Ace3 library)
+Licence: the Ace3 licence (permitted use with copyright notice retained).
+Bundled from the unmodified Ace/WowAce distribution.

@@ -1,0 +1,12 @@
+## Questing Gate 2.0.8.11 — audit bug-fix release
+
+- Guides now respect Hardcore and dungeon preferences, choose eligible faction routes correctly, and retain more details when copied. Editing personal guides preserves illustrated progress for each character.
+- The quest list can scroll to its final partial row; tracker text uses the actual available width.
+- Minimap markers respect hidden/performance settings, refresh changed appearance settings and keep service locations positioned while moving. Questie profile restoration and native map-art fallback handling are corrected.
+- Party quest and guide sharing refresh before they expire. Failed sends remain retryable; failed quest batches are not finished as if complete.
+- Newly received gear waits for missing item information. Equip/undo and confirmed junk/shard removal only report success after the resulting item state is observed. Previously worn gear is remembered per character.
+- Learned loot information uses each item's own source and counts different creatures of the same type separately.
+- Vendor recording, quest-chain completion labels, class-quest reminders, dismissed profession reminders, repeated completion sounds, searches, seller lookup, tutorial restoration and leveling-time records are corrected.
+- Blank settings-profile names are rejected; reused NPC dialogue buttons lose obsolete quest marks.
+
+Saved records and integrations are retained. Focused checks exercise the changed code with simulated game interfaces; live Forever rendering and multiplayer confirmation remain outstanding. This release repairs confirmed findings from the audit, not every open issue. Legacy clients without loot-source information have limited attribution. A delayed bind confirmation may equip gear after the automatic success/undo tracking window; failed removal can leave the item on the cursor for manual recovery. No automatic deletion or new purchase behavior is added.

@@ -1,0 +1,3 @@
+# Questing Gate 2.0.9.3
+
+- Wait until combat ends before changing the minimap skin or moving its buttons. Turning off the skin still restores the original minimap once combat ends.

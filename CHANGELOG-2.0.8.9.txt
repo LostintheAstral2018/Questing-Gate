@@ -1,0 +1,8 @@
+Questing Gate 2.0.8.9 — Restricted marking and repeated waypoint fix
+
+- Removed automatic raid-marker placement on mouseover and target changes. That action is restricted by the current game client, even outside combat. Use the game’s target-marker menu or key bindings instead. Quest icons remain available.
+- Removed the automatic-marking switches so settings do not promise unsupported behavior. Saved preferences are preserved.
+- The leveling guide no longer re-sends a destination to TomTom every refresh while you are already standing at that destination. An unfinished quest remains unfinished.
+- Includes the 2.0.8.8 tracker scrolling, target-card spacing and improved error recording.
+
+Focused local checks passed. The restricted automatic call has been removed; confirmation that this resolves every UNKNOWN blocked-action warning requires live gameplay. No full-client certification is claimed.

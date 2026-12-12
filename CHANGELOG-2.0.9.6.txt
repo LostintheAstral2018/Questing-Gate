@@ -1,0 +1,6 @@
+# Questing Gate 2.0.9.6
+
+- The leveling guide refreshes the arrow if the location changes, even when the same numbered spot stays selected.
+- Map marks closes when the button that opened it disappears. Closing another map leaves your current Map marks panel open.
+- Nearby class and profession suggestions refresh when you enter a new area. Direction buttons only appear for quests with a known starting point.
+- Turning off the leveling guide arrow or stopping the guide clears directions from a quest suggestion and keeps separately placed waypoints.

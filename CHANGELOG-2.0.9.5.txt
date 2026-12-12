@@ -1,0 +1,3 @@
+# Questing Gate 2.0.9.5
+
+- The leveling guide now updates its arrow when the quest location changes, even if the same numbered spot stays selected.

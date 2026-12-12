@@ -1,0 +1,9 @@
+# Questing Gate 2.1.0
+
+- Cartographer’s Atlas keeps the live Quest Log map and quest tools, then adds a foldable panel for real planner recommendations and direct map links.
+- The M-key World Map retains the real map, size, navigation and controls, with clearer framing and status information. The minimap keeps the game’s own map and controls in a more readable layout.
+- The tracker and target helper keep quests, objectives and actions readable in a compact panel.
+- The illustrated leveling guide has a refreshed reader and picker for all playable races. The Quest Log guide preview remains optional.
+- Dungeon Packing List remains a separate screen. Type /qg dungeons to open it. Its Quest Log links have their own switch, off by default.
+- Both the game settings and Questing Gate’s own settings retain their existing controls and share your choices.
+- The Grand Skyseer and Confront Lorthuna have been recorded in WoW Forever. Windshaper availability is still unconfirmed. The guide holds your place until confirmed progress and offers a manual skip.

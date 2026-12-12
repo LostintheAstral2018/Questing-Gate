@@ -1,0 +1,10 @@
+## Questing Gate 2.0.8.15 — recorded combat error and travel-banner fixes
+
+- Fix the shared mouse-handling code identified in all 50 blocked-action records in the supplied client log. Mouse-control changes now wait until combat ends, with repeated requests combined and the latest requested settings preserved.
+- Covers the shared helper used by quest markers, RareScanner markers, map canvas and decorations. Existing settings and integrations remain intact.
+- Flight and dock banners use the visible portion of the existing artwork, with measured wrapping and enough space beneath the remaining-time text.
+- Includes the earlier 2.0.8.14 repairs.
+
+Ten focused mouse-handling checks and eight banner geometry assertions passed. The uploaded log records version 2.0.8.12; its failing helper was also unchanged in 2.0.8.14. Live combat confirmation and an actual in-game after screenshot are still outstanding. The reported duplicate Map marks buttons remain under review; this release does not claim to change their routing.
+
+Prepared package only: not submitted to CurseForge because browser access is unavailable in this chat.

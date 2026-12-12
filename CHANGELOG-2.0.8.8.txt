@@ -1,0 +1,9 @@
+Questing Gate 2.0.8.8 — Tracker scrolling and target-card readability
+
+- The quest tracker now stays within the screen and scrolls with the mouse wheel or scrollbar. Its title stays in place.
+- Quest-item buttons follow their visible rows. Scrolling pauses in combat to keep those buttons aligned.
+- The target helper has more room, wrapped quest and objective text, and a clear Also nearby heading.
+- Blocked-action reports now retain a short call trace when available to help identify UNKNOWN warnings.
+- The original map arrow and full-map size are retained. The rejected replacement arrow is not used.
+
+Saved settings and quest progress are preserved. Focused local checks passed; live WoW checks remain outstanding. This release does not claim to resolve the unidentified blocked-action warning. The settings reorganization and separate planning windows remain upcoming work.

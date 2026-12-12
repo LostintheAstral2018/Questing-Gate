@@ -1,0 +1,3 @@
+# Questing Gate 2.0.9.1
+
+- Keep the recommendation or dungeon packing window open if the selected map or quest cannot open. A message explains the failure.

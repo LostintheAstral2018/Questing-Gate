@@ -1,0 +1,5 @@
+# Questing Gate 2.0.9.0
+
+- Open Where to quest next and Dungeon packing list from the Quest Log. Supported dungeon categories and entrance markers open their own checklist.
+- Use the existing quest data, XP estimates and map actions. Unavailable data and unknown item quantities are shown explicitly.
+- Save the minimap crest position once when a drag ends. Includes the approved minimap and checklist hotfixes.
