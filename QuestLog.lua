@@ -193,8 +193,8 @@ local function gather()
         local n = C_QuestLog.GetNumQuestLogEntries() or 0
         n = tonumber(n) or 0
         for i = 1, n do
-            local ok, info = pcall(C_QuestLog and C_QuestLog.GetInfo, i)
-            if ok and info then
+            local info = QG.QuestLogInfo(i)
+            if info then
                 if info.isHeader then header = info.title or ""
                 elseif info.questID and not info.isHidden then
                     info.logIndex, info.zone = i, header
