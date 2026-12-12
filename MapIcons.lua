@@ -1156,12 +1156,18 @@ function QG.SetActiveQuest(id)
     QG._activeQuest = id
     QG:Fire("ACTIVE_QUEST_CHANGED", id)
 end
+local function questLeftLog(id)
+    if id and id == QG._activeQuest then QG.SetActiveQuest(nil) end
+end
+QG:RegisterEvent("QUEST_REMOVED", questLeftLog)
+QG:RegisterEvent("QUEST_TURNED_IN", questLeftLog)
+
 function QG.ActiveQuest()
     local s = QG.GetSelectedQuest and QG.GetSelectedQuest()
     if s then return s end
     local a = QG._activeQuest
     if a and inLog(a) then return a end
-    if QG._trackerTopQuest then return QG._trackerTopQuest end
+    if QG._trackerTopQuest and inLog(QG._trackerTopQuest) then return QG._trackerTopQuest end
     -- tracker off: first watched quest in the log, else the first quest
     local ids = QG.QuestLogIds and QG.QuestLogIds() or {}
     for _, id in ipairs(ids) do

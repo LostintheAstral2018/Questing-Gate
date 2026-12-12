@@ -355,7 +355,7 @@ function M:SetMap(id, fromHistory)
     if id ~= mapID then M.zoom, M.panX, M.panY = 1, 0, 0 end
     mapID = id
     if nav.back then nav.back:SetEnabled(#history > 0) end
-    local layers = C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
+    local layers = C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
     local L1 = layers and layers[1]
     local textures = L1 and C_Map and C_Map.GetMapArtLayerTextures and C_Map.GetMapArtLayerTextures(id, 1)
     for _, t in ipairs(tiles) do t:Hide() end
