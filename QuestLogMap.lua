@@ -482,9 +482,8 @@ function M:SetMap(id, fromHistory, retryAttempt)
     local i = info(id)
     if nav.up then nav.up:SetEnabled(i and i.parentMapID and i.parentMapID > 0 or false) end
     if missingArt then
-        -- A layout refresh may discover late art, but it should not
-        -- put a visible return action back behind another retry cycle.
-        local keepUnavailable = fromHistory and artUnavailable and unavailableReturn
+        -- Layout can discover late art without restarting an expired request.
+        local keepUnavailable = fromHistory and not changedMap and not retryAttempt and artUnavailable
         local retrying = not keepUnavailable and retryMissingArt(id, retryAttempt or 1)
         artUnavailable = not retrying
         unavailableButton:SetShown(artUnavailable and unavailableReturn ~= nil)
