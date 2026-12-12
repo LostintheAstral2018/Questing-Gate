@@ -31,6 +31,15 @@ RT.FLY_OVERHEAD = 20       -- seconds: talk to the flight master, take off, land
 RT.SPAWN_CAP = 200         -- spawn points looked at per objective
 RT.DEFAULT_SPEED = 7       -- run speed, yards / second
 
+local function guideActive()
+    local guide = QG.ActiveGuide
+    return QG:Get("guideOn") or (guide and guide.IsBook and guide.IsBook())
+end
+
+function RT.Enabled()
+    return QG:Get("turnInRoute") and not guideActive() or false
+end
+
 local function plainNum(v)
     if v == nil or (QG.IsSecret and QG.IsSecret(v)) then return nil end
     return tonumber(v)
@@ -267,6 +276,7 @@ end
 
 -- Called when a flight map opens: remember every node this character can use.
 function RT.RecordTaxiNodes()
+    if guideActive() then return 0 end
     local db = charDB(); if not db then return 0 end
     local n = 0
     local mapID = GetTaxiMapID and plainNum(select(2, pcall(GetTaxiMapID)))
@@ -333,9 +343,12 @@ end
 -- Build + cache
 ------------------------------------------------------------------------
 local cache, dirty, builtAt, builtFrom = nil, true, -1e9, nil
-function RT.MarkDirty() dirty = true end
+function RT.MarkDirty()
+    if RT.Enabled() then dirty = true end
+end
 
 function RT.Build(from, groundOnly)
+    if guideActive() then return nil end
     from = from or RT.Player()
     if not from then return nil end
     local pts = RT.CollectStops(from)
@@ -355,8 +368,6 @@ function RT.Build(from, groundOnly)
     end
     return { stops = stops, total = t, speed = speed, more = math.max(0, #order - #stops) }
 end
-
-function RT.Enabled() return QG:Get("turnInRoute") and true or false end
 
 -- Cached route (or nil). Rebuilds only when stale and not more than every 5s.
 function RT.Get(force)
@@ -413,23 +424,42 @@ end
 ------------------------------------------------------------------------
 -- Optional arrow to the next stop (never replaces a waypoint you set)
 ------------------------------------------------------------------------
-local arrowKey
-function RT.SyncArrow()
-    if not (QG.Way and QG.Way.Set) then return end
-    local s = cache and cache.stops and cache.stops[1]
-    local on = RT.Enabled() and QG:Get("routeArrow") and s
-    local cur = QG.Way.Get and QG.Way.Get()
-    if not on then
-        if arrowKey and cur and cur.qgRoute then QG.Way.Clear() end
-        arrowKey = nil
-        return
+local arrowKey, automaticWaypoint
+
+local function clearArrow(allRouteWaypoints)
+    local W = QG.Way
+    local cur = W and W.Get and W.Get()
+    if cur and (cur == automaticWaypoint or (allRouteWaypoints and cur.qgRoute)) then
+        W.Clear()
     end
-    if cur and not cur.qgRoute then return end      -- yours wins
+    arrowKey, automaticWaypoint = nil, nil
+end
+
+function RT.SyncArrow()
+    if not RT.Enabled() then return end
+    local W = QG.Way
+    if not (W and W.Set) then return end
+    local s = cache and cache.stops and cache.stops[1]
+    if not (QG:Get("routeArrow") and s) then clearArrow(); return end
+    local cur = W.Get and W.Get()
+    if cur and cur ~= automaticWaypoint then return end
     local key = s.mapID .. ":" .. math.floor(s.x * 1000) .. ":" .. math.floor(s.y * 1000)
-    if key == arrowKey then return end              -- arrived / cleared: do not nag again
+    if key == arrowKey then return end
     arrowKey = key
-    local w = QG.Way.Set(s.mapID, s.x, s.y, RT.StopText(s), { silent = true, noHandoff = true })
-    if type(w) == "table" then w.qgRoute = true end
+    local w = W.Set(s.mapID, s.x, s.y, RT.StopText(s), { silent = true, noHandoff = true })
+    if type(w) == "table" then w.qgRoute = true; automaticWaypoint = w end
+end
+
+function RT.ClickStop(stop)
+    if not (stop and RT.Enabled()) then return end
+    if not RT.view then RT.SetView(true) end
+    if QG.LogMap and QG.LogMap.SetMap and stop.mapID then
+        pcall(QG.LogMap.SetMap, QG.LogMap, stop.mapID)
+    end
+    if RT.Enabled() and QG.Way and QG.Way.Set then
+        local waypoint = QG.Way.Set(stop.mapID, stop.x, stop.y, RT.StopText(stop))
+        if type(waypoint) == "table" then waypoint.qgRoute = true end
+    end
 end
 
 ------------------------------------------------------------------------
@@ -457,13 +487,14 @@ local function makePin(parent)
     f:EnableMouse(true)
     f:RegisterForClicks("LeftButtonUp")
     f:SetScript("OnClick", function(self)
+        if not RT.Enabled() then return end
         local stop, map = self.stop, QG.LogMap
         if self.onCanvas and stop and stop.quests and stop.quests[1] and map and map.SelectQuestInMap then
             map:SelectQuestInMap(stop.quests[1])
         end
     end)
     f:SetScript("OnEnter", function(self)
-        if not (GameTooltip and self.stop) then return end
+        if not (RT.Enabled() and GameTooltip and self.stop) then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         QG.SafeTooltipSetText(GameTooltip, self.stop.n .. ". " .. RT.StopText(self.stop), g[1], g[2], g[3])
         local det = RT.StopDetail(self.stop)
@@ -481,6 +512,7 @@ end
 local function hideFrom(list, i) for k = i, #list do list[k]:Hide(); list[k].stop = nil end end
 
 function RT.SyncLogPins()
+    if not RT.Enabled() then return end
     local M = QG.LogMap
     if not (M and M.GetArt) then return end
     local art, layer, mapID = M:GetArt()
@@ -505,6 +537,7 @@ function RT.SyncLogPins()
 end
 
 function RT.SyncWorldPins()
+    if not RT.Enabled() then return end
     local lib = QG.GetHBDPins and QG.GetHBDPins()
     if not (lib and lib.AddWorldMapIconMap) then return end
     pcall(lib.RemoveAllWorldMapIcons, lib, REF)
@@ -528,6 +561,7 @@ function RT.SyncMapPins()
 end
 
 function RT.SetView(on)
+    if not RT.Enabled() then return end
     RT.view = on and true or false
     if RT.view then RT.Get() end
     RT.SyncMapPins()
@@ -540,7 +574,7 @@ local hooked
 function RT.HookLogMap()
     if hooked or not (QG.LogMap and QG.LogMap.RefreshPins and hooksecurefunc) then return end
     hooked = true
-    hooksecurefunc(QG.LogMap, "RefreshPins", function() if RT.view then RT.SyncLogPins() end end)
+    hooksecurefunc(QG.LogMap, "RefreshPins", function() if RT.Enabled() and RT.view then RT.SyncLogPins() end end)
 end
 
 ------------------------------------------------------------------------
@@ -556,15 +590,49 @@ QG:RegisterEvent("TAXIMAP_OPENED", function() RT.RecordTaxiNodes() end)
 QG:On("DATA_READY", stale)
 QG:On("LOGIN", function() RT.HookLogMap() end)
 QG:RegisterEvent("PLAYER_ENTERING_WORLD", function() RT.HookLogMap(); stale() end)
-QG:On("SETTING_CHANGED", function(key)
-    if key == "turnInRoute" or key == "trackerRouteLine" or key == "routeArrow" or key == "routeFlights" or key == "*" then
+local function refreshViews()
+    if QG.RefreshTracker then QG:RefreshTracker() end
+    if QG.RefreshQuestLogList then QG.RefreshQuestLogList() end
+end
+
+local routeWasEnabled
+local function reconcileAvailability()
+    local enabled = RT.Enabled()
+    if routeWasEnabled == enabled then return end
+    routeWasEnabled = enabled
+    if enabled then
         RT.MarkDirty()
-        if not RT.Enabled() then RT.view = false; cache = nil end
-        RT.SyncArrow(); RT.SyncMapPins()
-        if QG.RefreshTracker then QG:RefreshTracker() end
-        if QG.RefreshQuestLogList then QG.RefreshQuestLogList() end
+    else
+        cache, dirty, builtAt, builtFrom = nil, true, -1e9, nil
+        clearArrow(true)
+        hideFrom(logPins, 1)
+        hideFrom(worldPins, 1)
+        if (RT.worldPinCount or 0) > 0 then
+            local lib = QG.GetHBDPins and QG.GetHBDPins()
+            if lib and lib.RemoveAllWorldMapIcons then pcall(lib.RemoveAllWorldMapIcons, lib, REF) end
+        end
+        RT.logPinCount, RT.worldPinCount = 0, 0
+    end
+    refreshViews()
+end
+
+QG:On("GUIDE_ACTIVITY_CHANGED", reconcileAvailability)
+QG:On("SETTING_CHANGED", function(key)
+    if key == "turnInRoute" or key == "*" then
+        if not QG:Get("turnInRoute") then RT.view = false end
+        reconcileAvailability()
+    end
+    if not RT.Enabled() then return end
+    if key == "trackerRouteLine" or key == "routeArrow" or key == "routeFlights" or key == "*" then
+        RT.MarkDirty()
+        RT.SyncArrow()
+        RT.SyncMapPins()
+        refreshViews()
     end
 end)
 
 -- test hook
-function RT._reset() cache, dirty, builtAt, builtFrom, arrowKey = nil, true, -1e9, nil, nil; RT.view = false end
+function RT._reset()
+    cache, dirty, builtAt, builtFrom = nil, true, -1e9, nil
+    arrowKey, automaticWaypoint, routeWasEnabled, RT.view = nil, nil, nil, false
+end

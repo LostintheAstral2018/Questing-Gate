@@ -26,7 +26,7 @@ MM.TOGGLES = {
     { key = "mapObjectiveSpawns", label = "Objectives" },
     { key = "rareScannerLogMap",  label = "RareScanner" },
     { key = "routeNumbers",       label = "Route numbers",
-        get = function() return QG.Route and QG.Route.view or false end,
+        get = function() return QG.Route and QG.Route.Enabled() and QG.Route.view or false end,
         set = function(v) if QG.Route and QG.Route.SetView then QG.Route.SetView(v) end end },
     { key = "mapPartyMarks",      label = "Party" },
     { key = "mapDungeonMarks",    label = "Dungeon entrances" },

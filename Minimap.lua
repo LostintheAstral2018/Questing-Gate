@@ -42,6 +42,17 @@ local function fade(r)
     r:SetAlpha(0)
 end
 local function fadeTexture(r) if kind(r) == "Texture" then fade(r) end end
+local stockRim = { "MinimapBorder", "MinimapCompassTexture", "MinimapNorthTag", "Minimap.Border" }
+local function fadeStockRim()
+    for _, name in ipairs(stockRim) do
+        local region = G(name)
+        if faded[region] then
+            if not region.GetAlpha or QG.SV(region:GetAlpha()) ~= 0 then region:SetAlpha(0) end
+        else
+            fadeTexture(region)
+        end
+    end
+end
 local function fadeRegions(f, keep)
     if type(f) ~= "table" or not f.GetRegions then return end
     for _, r in ipairs({ f:GetRegions() }) do
@@ -368,9 +379,7 @@ local function build()
     if W < 40 then W = 140 end
 
     -- 1. the ring: gold bead, glossy #000000 lacquer band, gold studs, four jewels
-    for _, n in ipairs({ "MinimapBorder", "MinimapCompassTexture", "MinimapNorthTag", "Minimap.Border" }) do
-        fadeTexture(G(n))
-    end
+    fadeStockRim()
     -- 1.6.3: parent the ring to UIParent, follow the minimap by
     -- SetPoint (relativeTo = Minimap). We are not a child of Minimap,
     -- so moving / showing the minimap cannot taint a protected parent.
@@ -800,6 +809,8 @@ function MM.Layout()
     if inCombat() then layoutPending = true; return end
     local Minimap = G("Minimap")
     if type(Minimap) ~= "table" or not Minimap.GetCenter then return end
+    -- Reconcile stock art when the client replaces or restores a rim texture.
+    fadeStockRim()
     fitRingLayer(Minimap)
     local geo = MM.geo
     geo.W = math.max(1, math.min(Minimap:GetWidth(), Minimap:GetHeight()))

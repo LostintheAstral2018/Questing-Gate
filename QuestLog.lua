@@ -672,13 +672,20 @@ local function CHECK(parent)
     c:SetFrameLevel(parent:GetFrameLevel() + 5); c:ClearAllPoints(); c:Show()
     return listPool:own(c)
 end
+local ROUTE_KEY = "__qgRoute"
+local function foldZone(zone)
+    if zone == ROUTE_KEY and not (QG.Route and QG.Route.Enabled()) then return end
+    local d = charDB()
+    d.folded[zone] = not d.folded[zone] or nil
+    refreshList()
+end
 local function FOLD(parent)
     nFold = nFold + 1
     local f = folds[nFold]
     if not f then
         f = QG:LitaToggle(parent, FOLD_SZ)
         f:SetScript("OnClick", function(self)
-            local d = charDB(); d.folded[self.zone] = not d.folded[self.zone] or nil; refreshList()
+            foldZone(self.zone)
         end)
         folds[nFold] = f
     end
@@ -735,7 +742,7 @@ end
 
 local function onListButton(self)
     if self.kind == "header" then
-        local d = charDB(); d.folded[self.zone] = not d.folded[self.zone] or nil; refreshList()
+        foldZone(self.zone)
     elseif self.kind == "quest" then
         if IsShiftKeyDown() then setTracked(self.questID, not isTracked(self.questID)); return end
         showDetails(self.questID)
@@ -756,10 +763,7 @@ local function onListButton(self)
     elseif self.kind == "dgentrance" and self.data and QG.Dungeons then
         QG.Dungeons.ShowEntrance(self.data)
     elseif self.kind == "routestop" and self.data and QG.Route then
-        local st = self.data
-        if not QG.Route.view then QG.Route.SetView(true) end
-        if QG.LogMap and QG.LogMap.SetMap and st.mapID then pcall(QG.LogMap.SetMap, QG.LogMap, st.mapID) end
-        if QG.Way and QG.Way.Set then QG.Way.Set(st.mapID, st.x, st.y, QG.Route.StopText(st)) end
+        QG.Route.ClickStop(self.data)
     end
 end
 
@@ -1078,7 +1082,6 @@ QG._QuestLogDrawPlanner = drawPlanner
 -- 2.0.0-beta.35: "Turn-in route": numbered stops in a sensible order with
 -- rough travel times, flights when clearly faster, and a toggle that
 -- shows the numbers on the maps. Same band style as a zone header.
-local ROUTE_KEY = "__qgRoute"
 local ROUTE_SHOWN = 8
 local function drawRoute(P, y, inner)
     local RT = QG.Route

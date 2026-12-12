@@ -1300,15 +1300,17 @@ function MI:RefreshLog(force)
     if not host then hideFrom(logPins, 1); lastLog.built = false; return end
     local selected = canvasSelection()
     local sig = collectSig(mapID)
-    -- Same map, same log, same focus: the pin list cannot have changed.
-    -- QUEST_LOG_UPDATE storms fire this path several times a second
-    -- while the window is open; skip the collect + restyle.
+    -- Native POI rows can arrive or move while quest log progress stays
+    -- the same. Repaint the blob and area pins when the snapshot changes.
+    local nativePOIStamp = M.nativePOIStamp
     local activeNow = MI.ActiveMapQuest(selected)
     -- beta.33.3: pins are placed in pixels from the art's corner, so a
     -- new art size (zoom, the M window, a resized log) or a new host must
     -- re-place them. Skipping here left every mark at its old spot.
     local geo = string.format("%d:%d:%s", math.floor(w + 0.5), math.floor(h + 0.5), tostring(M.host))
-    if not force and lastLog.built and lastLog.mapID == mapID and lastLog.sig == sig and lastLog.selected == selected and lastLog.active == activeNow and lastLog.geo == geo then
+    if not force and lastLog.built and lastLog.mapID == mapID and lastLog.sig == sig
+        and lastLog.selected == selected and lastLog.active == activeNow and lastLog.geo == geo
+        and lastLog.nativePOIStamp == nativePOIStamp then
         if QG._perf then QG._perf.logSkip = (QG._perf.logSkip or 0) + 1 end
         return
     end
@@ -1363,7 +1365,7 @@ function MI:RefreshLog(force)
     end
     MI.usedNativeBlob = nativeOk
     if nativeOk and QG:Get("mapObjectiveSpawns") and QG.NativeAreas then
-        pins = QG.NativeAreas:Apply(host, art, mapID, QG.QuestBlob.questIDs or qids, pins, collectCache.sig, selected)
+        pins = QG.NativeAreas:Apply(host, art, mapID, QG.QuestBlob.questIDs or qids, pins, collectCache.sig, selected, nativePOIStamp)
         if QG:Get("mapHideUnexplored") and not QG:Get("revealUnexplored") then
             local explored = {}
             for _,e in ipairs(pins) do
@@ -1467,6 +1469,7 @@ function MI:RefreshLog(force)
     lastLog.mapID, lastLog.sig, lastLog.selected, lastLog.built = mapID, sig, selected, true
     lastLog.active = activeNow
     lastLog.geo = geo
+    lastLog.nativePOIStamp = nativePOIStamp
     local areaMapID = areaQuestIDs and mapID
     local areaChanged = areaMapID ~= self.nativeAreaMapID or not sameQuestSet(areaQuestIDs, self.nativeAreaQuestIDs)
     self.nativeAreaMapID, self.nativeAreaQuestIDs = areaMapID, areaQuestIDs

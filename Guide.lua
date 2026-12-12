@@ -1173,6 +1173,7 @@ QG:On("SETTING_CHANGED", function(key)
     if key == "*" or key:find("^guide") then
         questSetFor = nil
         if GD.On() then queue() else GD.HidePanel(); GD.SyncArrow(nil) end
+        if key == "guideOn" and QG.Fire then QG:Fire("GUIDE_ACTIVITY_CHANGED") end
     end
 end)
 QG:On("READY", function() if GD.On() then queue() end end)

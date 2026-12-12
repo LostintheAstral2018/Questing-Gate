@@ -10,7 +10,7 @@ local GOLD_TEXT = QG.COLORS.goldText or { 1.00, 0.82, 0.00 }
 local ICE = QG.COLORS.trivial or { 0.82, 0.90, 1.00 }
 local M = {}
 QG.LogMap = M
-local box, art, pinLayer, foreignHost, arrow, nav, crumb, emptyText, fog
+local box, art, pinLayer, foreignHost, arrow, arrowLayer, nav, crumb, emptyText, fog
 local mapID, selectedQuest, logSelection
 local tiles, overlays, pins = {}, {}, {}
 local history = {}
@@ -139,13 +139,16 @@ local function logIndex(q)
     return (ok and i) or 9999
 end
 
+local function mapCoordinate(value)
+    return type(value) == "number" and value >= 0 and value <= 1
+end
+
 function M:RefreshPins(silent)
     if not art or not mapID then return end
     local entries, seen = {}, {}
     local function add(questID, x, y)
-        if QG.Plain then questID, x, y = QG.Plain(questID), QG.Plain(x), QG.Plain(y) end
-        if type(questID) ~= "number" or questID <= 0 or seen[questID]
-            or type(x) ~= "number" or x < 0 or x > 1 or type(y) ~= "number" or y < 0 or y > 1 then return end
+        if type(questID) ~= "number" or not (questID > 0) or seen[questID]
+            or not mapCoordinate(x) or not mapCoordinate(y) then return end
         if QG.QuestTurnInConfirmed and QG.QuestTurnInConfirmed(questID) then return end
         local entry = { q = questID, x = x, y = y, li = logIndex(questID),
             kind = (QG.QuestIsComplete and QG.QuestIsComplete(questID) or (C_QuestLog and C_QuestLog.IsComplete and C_QuestLog.IsComplete(questID))) and "turnin" or "objective" }
@@ -153,9 +156,31 @@ function M:RefreshPins(silent)
         entries[#entries + 1] = entry
     end
     local ok, list = pcall(C_QuestLog and C_QuestLog.GetQuestsOnMap, mapID)
+    local nativeRows, nativeSeen = {}, {}
+    local grid = QG.NativeAreas and QG.NativeAreas.GRID or 128
     if ok and type(list) == "table" then
-        for _, q in ipairs(list) do add(q.questID, q.x, q.y) end
+        for _, q in ipairs(list) do
+            if type(q) == "table" then
+                local id, x, y = q.questID or q.questId or q.QuestID, q.x, q.y
+                if QG.Plain then id, x, y = QG.Plain(id), QG.Plain(x), QG.Plain(y) end
+                if type(id) == "number" and id > 0 then
+                    add(id, x, y)
+                    -- Use native sampling resolution for cache identity.
+                    -- Keep the original coordinates for point placement.
+                    local row = tostring(id) .. ":?"
+                    if mapCoordinate(x) and mapCoordinate(y) then
+                        row = id .. ":" .. math.floor(x * grid + 0.5) .. ":" .. math.floor(y * grid + 0.5)
+                    end
+                    if not nativeSeen[row] then
+                        nativeSeen[row] = true
+                        nativeRows[#nativeRows + 1] = row
+                    end
+                end
+            end
+        end
     end
+    table.sort(nativeRows)
+    M.nativePOIStamp = table.concat(nativeRows, ",")
     local active = QG.MapIcons and QG.MapIcons.ActiveMapQuest and QG.MapIcons.ActiveMapQuest()
     local function addWaypoint(id)
         if id and not seen[id] and C_QuestLog and C_QuestLog.GetNextWaypoint then
@@ -290,7 +315,6 @@ local function updateArrow()
     arrow:SetPoint("CENTER", art, "TOPLEFT", x * w, -y * h)
     local f = GetPlayerFacing and QG.SV(GetPlayerFacing())
     if f and arrow.SetRotation then pcall(arrow.SetRotation, arrow, f) end
-    -- Above pins (OVERLAY sublevel 7), below tooltips (TOOLTIP strata).
     arrow:Show()
 end
 
@@ -503,6 +527,7 @@ function M:SyncPinLayers()
             if QG.PassMouse then QG.PassMouse(f) end
         end
     end
+    arrowLayer:SetFrameLevel(pinLayer:GetFrameLevel() + 75)
     if QG.MapIcons and QG.MapIcons.SyncLogHost then
         QG.MapIcons:SyncLogHost(art, w, h)
     end
@@ -766,15 +791,16 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     -- Let pin children receive OnEnter / OnClick on the modern engine.
     if QG.PropagateMouseToChildren then QG.PropagateMouseToChildren(art) end
     if QG.ReceiveMouse then QG.ReceiveMouse(art) end
-    -- 1.7.3: our own LITA arrow. The game's WorldMapArrow is often
-    -- missing, padded, or a different aspect on Forever (green square
-    -- or a wonky off-center chevron, and a red "texture not found" at
-    -- load). Square, centered, points up; SetRotation uses facing.
-    arrow = QG.SafeCreateTexture(pinLayer, nil, "OVERLAY", nil, 7)
-    arrow:SetTexture(QG.MEDIA .. "player_arrow")
-    arrow:SetTexCoord(0, 1, 0, 1)
-    arrow:SetSize(28, 28)   -- beta.24: closer to NativeArt pin size (30–36), still smaller than a "!"
-    arrow:SetVertexColor(1, 1, 1, 1)
+    -- Draw above the quest icon frames. Texture sublevels only sort
+    -- regions on the same frame and could leave the player underneath.
+    arrowLayer = CreateFrame("Frame", nil, pinLayer)
+    arrowLayer:SetAllPoints(art)
+    arrowLayer:EnableMouse(false)
+    if QG.PassMouse then QG.PassMouse(arrowLayer) end
+    arrow = QG.SafeCreateTexture(arrowLayer, nil, "OVERLAY")
+    arrow:SetTexture(QG.MEDIA .. "player_arrow_visible")
+    arrow:SetSize(28, 28)
+    arrow:Hide()
     local rim = CreateFrame("Frame", nil, box)
     rim:SetAllPoints(); rim:SetFrameLevel(art:GetFrameLevel() + 20)
     if QG.PassMouse then QG.PassMouse(rim); QG.PassMouse(box) end

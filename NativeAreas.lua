@@ -8,6 +8,7 @@ local _, QG = ...
 local NA = {GRID=128, SLICE=512}
 QG.NativeAreas = NA
 local probe, pending, cache, epoch = nil, nil, nil, 0
+local scanRevision, scanPOIs = 0, nil
 
 local function plain(v)
     if QG.Plain then return QG.Plain(v) end
@@ -39,7 +40,7 @@ local function acquire(host,art,mapID,ids)
         end
     end
     if not probe then return false end
-    local ok=pcall(function()
+    local ok,bound=pcall(function()
         probe:SetParent(host)
         probe:ClearAllPoints();probe:SetAllPoints(art)
         local w,h=art:GetSize();probe:SetSize(w,h)
@@ -48,11 +49,18 @@ local function acquire(host,art,mapID,ids)
         if probe.SetAlpha then probe:SetAlpha(0) end
         if probe.EnableMerging then probe:EnableMerging(true) end
         if probe.EnableSmoothing then probe:EnableSmoothing(true) end
-        probe:SetMapID(mapID);probe:DrawNone()
+        probe:SetMapID(mapID)
+        if probe.GetMapID then
+            local actual=tonumber(plain(probe:GetMapID()))
+            if actual and actual~=mapID then return false end
+        end
+        probe:DrawNone()
         for _,id in ipairs(ids) do probe:DrawBlob(id,true) end
         probe:Show()
+        return true
     end)
-    return ok
+    if not ok or not bound then clearProbe();return false end
+    return true
 end
 
 -- Testable production geometry path. visit(x,y) returns the native quest ID
@@ -201,7 +209,7 @@ local function replacement(pins,regions,mapID,selected)
     return out
 end
 
-function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected)
+function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected,nativePOIStamp)
     local ids,allowed={},{}
     for _,id in ipairs(questIDs) do
         local ready=QG.Data and QG.Data.QuestReadyToTurnIn and QG.Data.QuestReadyToTurnIn(id)
@@ -209,8 +217,10 @@ function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected)
     end
     table.sort(ids)
     local w,h=art:GetSize()
-    local key=tostring(mapID)..":"..table.concat(ids,",")..":"..tostring(w)..":"..tostring(h)
+    local poiKey=tostring(mapID)..":"..(nativePOIStamp or "")
+    local key=table.concat(ids,",")..":"..tostring(w)..":"..tostring(h)..":"..poiKey
     if cache and cache.key==key then
+        if pending and pending.key~=key then self:Cancel() end
         if cache.regions and #cache.regions>0 then
             if cache.source~=pins or cache.selected~=selected then
                 cache.decorated=replacement(pins,cache.regions,mapID,selected)
@@ -226,6 +236,7 @@ function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected)
         self.status="unavailable";cache={key=key};return pins
     end
     local token=epoch
+    scanRevision,scanPOIs=scanRevision+1,poiKey
     pending={key=key};self.status="sampling"
     local count,started=0,0
     local function clock()
@@ -274,14 +285,23 @@ function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected)
     return pins
 end
 
--- Native coverage changes with the map, the drawn quest IDs, or a
--- native POI update. Ordinary inventory and log refreshes can reuse it.
-local refreshQueued=false
+-- A native notification also covers changes to the blob shape when
+-- the quest IDs and point coordinates are identical.
+local refreshQueued, requestedRevision, requestedPOIs=false,nil,nil
 local function changed()
+    requestedRevision,requestedPOIs=scanRevision,scanPOIs
     if refreshQueued then return end
     refreshQueued=true
     local function apply()
-        refreshQueued=false;NA:Invalidate()
+        refreshQueued=false
+        -- A scan of newer POI rows supersedes this notification. A new
+        -- scan of the same rows (for example after zoom) still needs it.
+        if requestedRevision~=scanRevision and requestedPOIs and requestedPOIs~=scanPOIs then return end
+        NA:Invalidate()
+        local map=QG.LogMap
+        if map and map.RefreshPins and QG.MapCanvasShown and QG.MapCanvasShown() then
+            map:RefreshPins(true)
+        end
         if QG.MapIcons then QG.MapIcons:RefreshLog(true) end
     end
     if C_Timer and C_Timer.After then C_Timer.After(.15,apply) else apply() end

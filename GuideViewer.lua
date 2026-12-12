@@ -1621,7 +1621,10 @@ end
 function GV.Show()
     local f = build()
     local c = cdb()
-    if c then c.active = true end
+    if c and not c.active then
+        c.active = true
+        if QG.Fire then QG:Fire("GUIDE_ACTIVITY_CHANGED") end
+    end
     if QG.Guide then QG.Guide.HidePanel(); QG.Guide.SyncArrow(nil) end
     f:Show()
     GV.UpdateSuggestions()
@@ -1634,13 +1637,16 @@ function GV.Hide()
     if win then win:Hide() end
 end
 function GV.Stop()
-    local c = cdb(); if c then c.active = false end
+    local c = cdb()
+    local wasActive = c and c.active
+    if c then c.active = false end
     GV.StopTicker(); GV.ClearPins()
     clearSuggestionWaypoint()
     local W = QG.Way
     if W and W.Get and ourWay and W.Get() == ourWay and W.Clear then W.Clear() end
     ourWay = nil
     if QG.Guide then QG.Guide.Refresh() end
+    if wasActive and QG.Fire then QG:Fire("GUIDE_ACTIVITY_CHANGED") end
     if QG.ActiveGuide then QG.ActiveGuide.Notify() end
 end
 function GV.Toggle()
