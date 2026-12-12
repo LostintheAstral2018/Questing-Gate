@@ -578,6 +578,23 @@ local function fitRecommendations(f)
     f:SetScale(math.min(1, math.max(0.1, (width - 40) / w), math.max(0.1, (height - 40) / h)))
 end
 
+local function showPlannerDestination(f, destination)
+    if not PL.ShowOnMap(destination) then
+        if QG.Print then QG:Print("Couldn't open that area on the quest map.") end
+        return
+    end
+    local map = QG.LogMap
+    if map and map.OfferUnavailableReturn then
+        f.cancelMapReturn = map:OfferUnavailableReturn(destination.mapID, "Back to Planner", function()
+            f.cancelMapReturn = nil
+            fitRecommendations(f)
+            f:Show()
+            PL.RefreshRecommendations()
+        end)
+    end
+    f:Hide()
+end
+
 local function buildSession(f)
     local panel = section(f.content, "atlas_engraved_header")
     panel:SetPoint("TOPLEFT", f.content, "TOPLEFT", 0, 0)
@@ -605,8 +622,7 @@ local function buildSession(f)
         row.detail = label(row)
         row.detail:SetPoint("TOPLEFT", row.title, "BOTTOMLEFT", 0, -3)
         row.map = QG:LitaButton(row, "Show on map", 108, 24, function()
-            if PL.ShowOnMap(row.stop) then f:Hide()
-            elseif QG.Print then QG:Print("Couldn't open that area on the quest map.") end
+            showPlannerDestination(f, row.stop)
         end, "black", nil, "QGLogButton")
         row.map:SetPoint("RIGHT", -14, 0)
         panel.rows[i] = row
@@ -681,12 +697,7 @@ function PL.ShowRecommendations()
             row.names = label(row)
             row.names:SetPoint("TOPLEFT", caption, "BOTTOMLEFT", 0, -5)
             row.map = QG:LitaButton(row, "Show on map", 170, 28, function()
-                if not row.hub then return end
-                if PL.ShowOnMap(row.hub) then
-                    f:Hide()
-                elseif QG.Print then
-                    QG:Print("Couldn't open that area on the quest map.")
-                end
+                if row.hub then showPlannerDestination(f, row.hub) end
             end, "gold", nil, "QGFontQuest")
             row.map:SetPoint("TOPLEFT", row.image, "BOTTOMLEFT", 0, -10)
             f.rows[i] = row
@@ -695,6 +706,10 @@ function PL.ShowRecommendations()
         if UISpecialFrames then UISpecialFrames[#UISpecialFrames+1]="QuestingGateNextAreas"end
     end
     local f=recommendationWindow
+    if f.cancelMapReturn then
+        f.cancelMapReturn()
+        f.cancelMapReturn = nil
+    end
     fitRecommendations(f)
     f:Show()
     local d=QG.Data;if d and d.deferred and d.Rebuild then d.deferred=false;d.Rebuild()end

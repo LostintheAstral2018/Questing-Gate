@@ -474,9 +474,9 @@ function DG.PackingAction(row)
     local mapID = entrance and entrance[1] or spot and spot.mapID
     if mapID and QG.OpenQuestLogMap and QG:OpenQuestLogMap(mapID) then
         if entrance then DG.ShowEntrance(row.dungeon, true) else DG.ShowEntry(row.entry, row.dungeon, true) end
-        if packingWindow and packingWindow:IsShown() and QG.LogMap and QG.LogMap.OfferPackingListReturn then
+        if packingWindow and packingWindow:IsShown() and QG.LogMap and QG.LogMap.OfferUnavailableReturn then
             local dungeon = packingWindow.dungeon or row.dungeon
-            QG.LogMap:OfferPackingListReturn(mapID, function() DG.ShowPackingList(dungeon) end)
+            QG.LogMap:OfferUnavailableReturn(mapID, "Back to packing list", function() DG.ShowPackingList(dungeon) end)
         end
     elseif not entrance and not spot and questID and QG.OpenQuestLog and QG:OpenQuestLog(questID) ~= false then
         -- The existing quest log returns false if its window could not build.

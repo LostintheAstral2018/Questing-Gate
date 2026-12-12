@@ -13,7 +13,7 @@ QG.LogMap = M
 local box, art, pinLayer, foreignHost, arrow, arrowLayer, nav, crumb, statusText, fog
 local mapID, selectedQuest, logSelection
 local artReady = false
-local artUnavailable, packingListReturn, packingListButton
+local artUnavailable, unavailableReturn, unavailableButton
 local tiles, overlays, pins = {}, {}, {}
 local history = {}
 
@@ -392,22 +392,26 @@ local function retryMissingArt(id, attempt)
     return true
 end
 
-local function clearPackingListReturn()
-    packingListReturn = nil
-    if packingListButton then packingListButton:Hide() end
+local function clearUnavailableReturn()
+    unavailableReturn = nil
+    if unavailableButton then unavailableButton:Hide() end
 end
 
-function M:OfferPackingListReturn(id, action)
+function M:OfferUnavailableReturn(id, label, action)
     if self.host ~= "log" or id ~= mapID or artReady or not box:IsVisible() then return end
-    packingListReturn = action
-    packingListButton:SetShown(artUnavailable)
+    unavailableReturn = action
+    unavailableButton:SetText(label)
+    unavailableButton:SetShown(artUnavailable)
+    return function()
+        if unavailableReturn == action then clearUnavailableReturn() end
+    end
 end
 
 function M:SetMap(id, fromHistory, retryAttempt)
     if not box or not id then return end
     if not fromHistory or id ~= mapID then
         pendingPlayerMap = nil
-        clearPackingListReturn()
+        clearUnavailableReturn()
     end
     if mapID and id ~= mapID and not fromHistory then
         table.insert(history, mapID)
@@ -448,9 +452,12 @@ function M:SetMap(id, fromHistory, retryAttempt)
     local i = info(id)
     if nav.up then nav.up:SetEnabled(i and i.parentMapID and i.parentMapID > 0 or false) end
     if missingArt then
-        local retrying = retryMissingArt(id, retryAttempt or 1)
+        -- A layout refresh may discover late art, but it should not
+        -- put a visible return action back behind another retry cycle.
+        local keepUnavailable = fromHistory and artUnavailable and unavailableReturn
+        local retrying = not keepUnavailable and retryMissingArt(id, retryAttempt or 1)
         artUnavailable = not retrying
-        packingListButton:SetShown(artUnavailable and packingListReturn ~= nil)
+        unavailableButton:SetShown(artUnavailable and unavailableReturn ~= nil)
         QG.SafeSetText(statusText, retrying and "Loading map…" or "No map for this area.")
         statusText:Show()
         return
@@ -496,7 +503,7 @@ function M:SetMap(id, fromHistory, retryAttempt)
     drawOverlays(id, L1, scale)
     artReady = true
     artUnavailable = false
-    clearPackingListReturn()
+    clearUnavailableReturn()
     statusText:Hide()
     art:Show()
     self:RefreshPins(); updateArrow()
@@ -504,14 +511,14 @@ function M:SetMap(id, fromHistory, retryAttempt)
 end
 
 function M:Back()
-    clearPackingListReturn()
+    clearUnavailableReturn()
     pendingPlayerMap = nil
     local prev = table.remove(history)
     if prev then self:SetMap(prev, true) end
 end
 
 function M:ShowQuest(questID, keepMap)
-    if questID then clearPackingListReturn() end
+    if questID then clearUnavailableReturn() end
     selectedQuest = questID
     if keepMap and mapID then self:RefreshPins(); return end
     -- In-log quests: the game knows the map. Available quests (not in the
@@ -674,7 +681,7 @@ M.host = "log"
 function M:Rehost(kind, parent, mapInset, x, y, w, hostWin, deferMap)
     if not box or not nav then return false end
     if M.host ~= kind then
-        clearPackingListReturn()
+        clearUnavailableReturn()
         pendingPlayerMap = nil
         if kind == "map" then
             logSelection, selectedQuest = selectedQuest, nil
@@ -799,7 +806,7 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     nav.up:SetPoint("LEFT"); nav.up:SetWidth(QG.LogButtonWidth(nav.up))
     nav.up.tip = function(t) QG.SafeTooltipSetText(t, "Zoom out", 1, 1, 1); QG.SafeAddLine(t, "Right-clicking the map also zooms out.", SILVER[1], SILVER[2], SILVER[3], true) end
     nav.here = QG:LitaButton(nav, "My Zone", 117, th, function()
-        clearPackingListReturn()
+        clearUnavailableReturn()
         M:Here()
     end, "black", nil, "QGLogButton")
     nav.here:SetPoint("LEFT", nav.up, "RIGHT", 12, 0); nav.here:SetWidth(QG.LogButtonWidth(nav.here))
@@ -830,7 +837,7 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
 
     -- the map fills the stock inset exactly (inset sized to the 1002 x 668 map aspect)
     box = CreateFrame("Frame", nil, mapInset)
-    box:HookScript("OnHide", clearPackingListReturn)
+    box:HookScript("OnHide", clearUnavailableReturn)
     -- Sit inside the 16px displayed gold lip and corner gems.
     box:SetPoint("TOPLEFT", 24, -24); box:SetPoint("BOTTOMRIGHT", -24, 24)
     if mapInset.GetWidth and mapInset:GetWidth() > 48 then box:SetSize(mapInset:GetWidth() - 48, mapInset:GetHeight() - 48) end
@@ -890,14 +897,14 @@ function M:Build(parent, mapInset, x, y, w, onSelect, th)
     statusText:SetPoint("CENTER")
     statusText:SetTextColor(ICE[1], ICE[2], ICE[3])
     statusText:Hide()
-    packingListButton = QG:LitaButton(rim, "Back to packing list", 256, 60, function()
-        if not packingListButton:IsVisible() or not packingListReturn then return end
-        local action = packingListReturn
-        clearPackingListReturn()
+    unavailableButton = QG:LitaButton(rim, "", 256, 60, function()
+        if not unavailableButton:IsVisible() or not unavailableReturn then return end
+        local action = unavailableReturn
+        clearUnavailableReturn()
         action()
     end, "black", nil, "QGFontTitle")
-    packingListButton:SetPoint("TOP", statusText, "BOTTOM", 0, -16)
-    packingListButton:Hide()
+    unavailableButton:SetPoint("TOP", statusText, "BOTTOM", 0, -16)
+    unavailableButton:Hide()
     art:Hide()
 
     local tick, lastName = 0, false
