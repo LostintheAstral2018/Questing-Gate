@@ -1,0 +1,10 @@
+## Questing Gate 2.0.8.16 — readable controls and safer quest actions
+
+- Quest-log Share and Abandon use the existing selected-quest and combat safeguards. Abandon still requires two clicks.
+- Target-card text wraps and scrolls while the model and Target button keep their positions.
+- Dungeon preparation shows carried counts and explicitly identifies unknown required quantities. Missing entries no longer mean nothing is needed.
+- Leftover-item advice no longer promises an item is safe to delete; abandoned quests receive a specific caution.
+- Settings are grouped by task in both settings views. All 193 existing switches and saved values are preserved; guide controls explain which guide they affect.
+- The minimap Map marks button uses shared placement, and the lower decoration clears coordinates. Existing button sizes and native click handlers are preserved.
+
+New focused simulated checks and independent source reviews passed. Actual game appearance, combat behavior and before/after screenshots remain unverified. Duplicate Map marks behavior, crowded/overflow minimap layouts and other listed live checks remain open. Full map size is unchanged. Includes 2.0.8.15; this release does not claim every finding is resolved.

@@ -1,0 +1,6 @@
+Questing Gate 2.1.4
+
+- Added an opt-in Social Diary bridge under Compatibility. It makes the active character's last 128 game-confirmed quest turn-ins available to a local adapter.
+- The separate Social Diary 4.2.2 adapter fills missing quest-chain finales recognized by Social Diary, preserving the recorded time and available map location. Social Diary keeps its own entry if it already captured the finale.
+- The bridge starts recording after it is enabled. Older Questing Gate saves have no supported quest-turn-in timestamps for this import.
+- Automatic import requires the separate Social Diary 4.2.2 adapter. Stock Social Diary remains optional and can still run alongside Questing Gate.

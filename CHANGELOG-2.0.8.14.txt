@@ -1,0 +1,8 @@
+## Questing Gate 2.0.8.14 — map and quest-log combat safeguards
+
+- Opening or closing the quest log no longer changes the tracker's display layer during combat. It restores the appropriate arrangement afterward.
+- Map and quest-log handling leaves the game's original windows and mouse controls untouched during combat. Any pending cleanup waits until combat ends; the original game window may remain visible during the fight.
+- RareScanner's live game-map refresh waits until combat ends. Other supported collection methods and cached markers remain available.
+- Includes the previous tracker-combat, waypoint-chat, mail and settings-page repairs.
+
+Ten focused map/log checks and nine RareScanner integration assertions passed. Existing saved settings, integrations and full map size are preserved. Normal QG map/log opening remains available during combat. Current code routes the crest to the quest log and the standard map button to the map; the reported identical behavior still needs in-game confirmation. These repairs remove confirmed unguarded actions, but the exact UNKNOWN() error and live combat result are not yet verified.

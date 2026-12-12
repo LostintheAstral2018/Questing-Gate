@@ -1,0 +1,3 @@
+# Questing Gate 2.0.9.4
+
+- Minimap zoom buttons now stay in sync even if the game creates one after Questing Gate starts.

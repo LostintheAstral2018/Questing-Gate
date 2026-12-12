@@ -1,0 +1,7 @@
+Questing Gate 2.0.8.7 — Player arrow visibility hotfix
+
+The player arrow on the Quest Log and full World Map is now larger, bright silver and gold with a dark outline, so it stands out against parchment and terrain. It draws above quest markers instead of getting buried underneath them.
+
+Map size, position, facing, navigation and saved settings are unchanged. The separate waypoint arrow is unchanged. Settings organization, minimap cleanup and the new planning windows are reserved for later feature releases.
+
+Artwork and package checked locally; this is not a live WoW playtest.

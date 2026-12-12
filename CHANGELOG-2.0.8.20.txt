@@ -1,0 +1,4 @@
+# Questing Gate 2.0.8.20
+
+- Keep the quest log hidden if it fails to finish opening, and stop the world map from trying to use that incomplete window.
+- Keep the original error available for diagnostics. Reloading the interface clears the incomplete window for another attempt.

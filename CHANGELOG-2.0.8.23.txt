@@ -1,0 +1,5 @@
+# Questing Gate 2.0.8.23
+
+- Hide the Questing Gate crest when the minimap hides, and put it back when the minimap returns.
+- Keep automatic minimap layout from moving the crest during a drag.
+- Includes the button discovery and checklist refresh fixes from 2.0.8.22.

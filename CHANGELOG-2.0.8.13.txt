@@ -1,0 +1,8 @@
+## Questing Gate 2.0.8.13 — combat safeguards
+
+- Tracker position changes and resets now wait until combat ends.
+- Tracker mouse-control changes and updates to the game’s original tracker wait until combat ends, including delayed updates.
+- Changes requested during combat are applied afterward using the latest settings.
+- Includes the previous waypoint-chat, mail and settings-page fixes.
+
+Eight focused checks passed for the affected combat paths. Saved settings, integrations and the full map size are preserved. This addresses confirmed unguarded actions found while investigating reported combat errors; the screenshot alone did not identify the exact failing action. Live WoW Forever combat confirmation is still needed. The existing hide-during-combat preference is unchanged.

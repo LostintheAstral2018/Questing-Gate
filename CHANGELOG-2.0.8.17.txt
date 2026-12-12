@@ -1,0 +1,9 @@
+Questing Gate 2.0.8.17 — remaining safety and minimap repairs
+
+- Preserve explicit account and character settings when updating. Old default-reset routines no longer overwrite choices; missing settings use current defaults.
+- Keep quest-item buttons visible while combat prevents changing their actions. Stale buttons warn that they still use the original item until combat ends, rather than leaving an invisible click area. Buttons can stay visible when the tracker fades during combat.
+- Stop stale quest-item buttons from reading another quest's item details.
+- Keep minimap buttons usable-sized. Controls that do not fit on the ring use available space beside it; screen-edge positions are checked. If the screen cannot hold every control, excess controls retain their original placement rather than being hidden or shrunk.
+- Includes all 2.0.8.16 fixes. Saved progress and native button actions are preserved.
+
+18 new settings-lifecycle checks,11 quest-item scenarios and14 minimap checks passed using simulated game interfaces. Independent source review completed. Real game combat, item use, visuals and screenshots remain unverified. Duplicate Map marks behavior has not been reproduced from current handlers and is not claimed fixed. Historical settings already overwritten cannot be reconstructed. Extreme overflow may still overlap at original positions.

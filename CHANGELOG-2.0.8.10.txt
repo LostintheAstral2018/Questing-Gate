@@ -1,0 +1,12 @@
+Questing Gate 2.0.8.10 — Item and reward safety hotfix
+
+- Junk selling rechecks the exact item, keep exceptions, junk status and lock state before each queued sale. Sorting or moving bag items will no longer make an old queued slot sell its replacement.
+- Closing a merchant cancels that visit's delayed sales and repairs. Holding Shift or disabling the helper also stops pending work.
+- Multiple-choice quest rewards are checked again immediately before selection. Missing item/equipment information leaves the choice to you instead of guessing.
+- If the recommendation changes while loading, the new suggestion is shown before selection. Changing quests, closing the interaction or switching automation off cancels stale work.
+- Reward success is reported only after the game confirms the quest turn-in. Vendor sale text describes requests rather than claiming unconfirmed proceeds.
+
+Saved settings, quest progress and addon integrations are preserved. Includes earlier 2.0.8.9 raid-mark restriction and guide-arrival corrections, plus 2.0.8.8 tracker scrolling and target-card spacing.
+
+Checked with 29 focused simulated scenarios using the actual changed code. These are not a full in-game certification. The broader review and remaining display/integration repairs continue separately.
+WoW Forever 1.60.1. QuestieDB remains the quest database dependency; existing optional integrations are unchanged.

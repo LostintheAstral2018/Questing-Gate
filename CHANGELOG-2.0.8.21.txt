@@ -1,0 +1,3 @@
+# Questing Gate 2.0.8.21
+
+- Clicking a dungeon map mark unfolds the existing packing list and scrolls to that dungeon, including when the quest pane is collapsed or search is active.

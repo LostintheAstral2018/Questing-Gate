@@ -1,0 +1,4 @@
+# Questing Gate 2.0.8.22
+
+- Find minimap buttons attached to the cluster even when the backdrop is missing. Count native zoom buttons only once.
+- Refresh the open dungeon packing list when bags, level, quest turn-ins or quest data change.

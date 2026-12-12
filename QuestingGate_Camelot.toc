@@ -1,0 +1,103 @@
+## Interface: 16001
+## Title: |cffD4AF37Questing Gate|r
+## Notes: Quest maps, a clear tracker and leveling guides for WoW Forever. Requires QuestieDB.
+## Author: Scott Hinojosa
+## Version: 2.1.27
+## Category: Quests
+## IconTexture: Interface\AddOns\QuestingGate\media\crest
+## OptionalDeps: QuestieDB, TomTom, social_diary, RareScanner, Bagnon, DBM, HereBeDragons
+## SavedVariables: QuestingGateDB
+## SavedVariablesPerCharacter: QuestingGateCharDB
+
+TaintDebug.lua
+SafeAPI.lua
+libs/LibStub/LibStub.lua
+libs/CallbackHandler-1.0/CallbackHandler-1.0.lua
+libs/HereBeDragons/HereBeDragons-2.0.lua
+libs/HereBeDragons/HereBeDragons-Pins-2.0.lua
+Core.lua
+Art.lua
+Provider.lua
+QuestXP.lua
+Planner.lua
+Route.lua
+Trainer.lua
+Chain.lua
+Leftover.lua
+ClassUnlocks.lua
+ClassQuests.lua
+Dungeons.lua
+Escort.lua
+MapMarks.lua
+Perf.lua
+SoulShards.lua
+TownReminders.lua
+Professions.lua
+TalentAdvisor.lua
+TargetHelper.lua
+Sellers.lua
+RaidMarks.lua
+Junk.lua
+Stock.lua
+LowHealth.lua
+GuideRoutes.lua
+GuideRoutes60.lua
+Guide.lua
+LevelReport.lua
+GuideBook.lua
+HelpMessage.lua
+Party.lua
+PartyGuide.lua
+PartyPlan.lua
+OwnData.lua
+AutoEquip.lua
+DataExtras.lua
+ZoneLevels.lua
+QoL.lua
+Automation.lua
+Vendor.lua
+Social.lua
+SocialDiaryBridge.lua
+Cinematics.lua
+Tracker.lua
+TrackerMenu.lua
+QuestItems.lua
+ChainMap.lua
+CleanupReview.lua
+QuestHelp.lua
+QuestLog.lua
+QuestLogMap.lua
+QuestBlob.lua
+NativeAreas.lua
+Minimap.lua
+NativeArt.lua
+MapIcons.lua
+MapWorld.lua
+AreaHover.lua
+MapWindow.lua
+Diagnostics.lua
+Tooltips.lua
+Nameplates.lua
+GossipIcons.lua
+Explore.lua
+Services.lua
+Compat.lua
+Sounds.lua
+TomTom.lua
+FlightTimes.lua
+Waypoints.lua
+Gathering.lua
+TalentReminder.lua
+Sparkle.lua
+MinimapBtn.lua
+MerchantSkin.lua
+Optional.lua
+Feedback.lua
+ItemAssistant.lua
+AdventureGoals.lua
+AdventureRecap.lua
+Settings.lua
+GuideFormat.lua
+GuideData.lua
+GuideRaceData.lua
+GuideViewer.lua

@@ -1,0 +1,6 @@
+package-as: QuestingGate
+enable-nolib-creation: no
+ignore:
+  - .github
+  - builds
+  - README.md

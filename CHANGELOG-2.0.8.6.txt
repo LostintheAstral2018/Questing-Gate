@@ -1,0 +1,12 @@
+Questing Gate 2.0.8.6 - Character-matched guide and minimap fixes
+
+- The illustrated guide finds useful steps using your character level and completed quests. It keeps unfinished quests and required earlier quest chains rather than marking them completed.
+- Guide steps and personal quest suggestions use your class, race/faction, and learned professions. Suggestions come from the existing quest database, with directions when a starting location is known.
+- Back lets you review earlier steps. Resume automatic guide returns to automatic matching. Your saved progress is retained per character.
+- Minimap buttons now draw above the decorative gold frame. Switching the skin off restores their original layers.
+- Optional automatic flights and inn binding now work with the selected illustrated guide as well as the older route guide. Both options remain off by default. Missing or ambiguous destinations stay manual, and changing steps or closing the interaction cancels pending actions.
+- Older quests needed by the guide are no longer hidden just because your map hides low-level quests.
+
+Requires the appropriate WoW Forever quest data. Suggestions are limited by available database information; no quest IDs or locations are invented. Imported guides without explicit travel destinations use manual travel. Illustrated flight and inn steps still use the existing manual Next control afterward.
+
+Verification: focused simulated-game checks cover the changed behavior. Actual in-game appearance, flights and inn binding still require confirmation in WoW Forever. Existing saved data and addon integrations are retained. No claim of a full in-game playthrough.

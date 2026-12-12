@@ -1,0 +1,11 @@
+Questing Gate 2.0.8.5 - profession and unusual-objective support
+
+- Quest availability now checks learned profession tiers and specializations using the database rules, including unspecialized branches and excluded tiers.
+- Supports hidden/source-item objectives, explicit extra-objective coordinates and creature/object/item references, spell item sources and reputation progress.
+- Maps, route planning and target assistance use the same objective locations and completion information. Locations are shown only where the database provides real coordinates or sources; faction totals do not produce invented destinations.
+- Refreshes relevant cached information after skill, reputation and inventory changes.
+- Includes all earlier guide, minimap, quest-action and party-message fixes. Existing saved progress and integrations are preserved.
+
+WoW Forever 1.60.1. QuestieDB is required. No saved-data reset required; reload the interface after updating.
+
+Validation: focused checks load the actual changed modules with simulated game calls. These are not live WoW tests and do not establish that every custom or localized quest has complete database data. In-game rendering and client-specific behavior still need confirmation.

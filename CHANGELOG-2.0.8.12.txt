@@ -1,0 +1,8 @@
+## Questing Gate 2.0.8.12 — waypoint spam and reliability fixes
+
+- Stop repeated automatic guide messages saying a waypoint was sent to TomTom. Automatic updates honor silent mode; unchanged destinations reuse their existing marker. Manual sends still announce. Changed destinations, new steps and retries remain supported.
+- Collect Mail sends one request at a time, skips COD mail, and stops on closure, failure or timeout. It reports requests sent rather than claiming mail was collected before confirmation.
+- The main game-options page shows addon information and useful commands instead of an empty page.
+- Safer tracker/quest-item handling around combat transitions. Preserve the normal scroll callback and prevent stale item art from reappearing during a fade.
+
+New focused checks passed for these changes; no old passing suites were repeated. Saved settings and integrations remain. Actual in-game appearance and protected item-button clicks still need live confirmation; the invisible-button risk is not claimed fixed. The user-approved full map size was not changed.

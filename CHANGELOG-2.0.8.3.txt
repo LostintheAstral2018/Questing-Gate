@@ -1,0 +1,10 @@
+Questing Gate 2.0.8.3 — guide and integration hotfix
+
+- Enlarged the illustrated leveling guide. Long step instructions scroll within the window; navigation buttons remain visible.
+- Replacing or clearing a Questing Gate destination removes its old TomTom marker, rather than accumulating minimap markers. Other addons' and manually created TomTom points are preserved.
+- Fixed Train All skipping available trainer services.
+- Fixed stale RareScanner markers returning after a filtered or empty result.
+
+Compatibility: WoW Forever 1.60.1. QuestieDB, TomTom and RareScanner integrations are preserved. No saved-data reset is required. Reload the UI after installing; markers left by the previous version may remain until reload.
+
+Validation: focused simulated-runtime checks passed. Final in-game rendering and gameplay checks remain outstanding; this is not a claim that every addon feature is bug-free.
