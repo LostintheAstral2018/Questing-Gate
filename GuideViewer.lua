@@ -1005,7 +1005,12 @@ local function guideChoices(active)
             end
         end
     end
-    ordered[#ordered + 1] = {off = true, title = "No guide", hint = "Turn off route directions."}
+    local textGuideOn = QG.Guide and QG.Guide.On and QG.Guide.On()
+    ordered[#ordered + 1] = {
+        off = true,
+        title = active and "Stop this guide" or "Guide inactive",
+        hint = active and (textGuideOn and "Text guide resumes." or "End guide directions.") or "Choose a guide to start.",
+    }
     for _, e in ipairs(list) do
         if e.mine and e.key ~= savedShown and e.key ~= recommended and matchesSide(e.mine) then
             addCard(e, "Your saved route.")
@@ -1178,6 +1183,10 @@ local function build()
     fill:SetPoint("TOPLEFT", 6, -6); fill:SetPoint("BOTTOMRIGHT", -6, 6)
     f.fill = fill
     f.close = QG:LitaClose(f, 20, function() GV.Hide() end)
+    f.close.tip = function(tt)
+        QG.SafeTooltipSetText(tt, "Hide reader", 1, 1, 1)
+        QG.SafeAddLine(tt, "Guide directions stay active.", 1, 1, 1, true)
+    end
     f.close:SetPoint("TOPRIGHT", -10, -10)
 
     -- header: faction seal, guide name, where you are
@@ -1449,7 +1458,7 @@ function GV.Paint()
     local sealName = g and g.side == "Horde" and "seal_horde" or (g and g.side == "Alliance" and "seal_alliance") or nil
     if g and g.img and GF.PICTURES[g.img] and GF.PICTURES[g.img].kind == "seal" then sealName = g.img end
     if sealName then f.seal:SetTexture(GF.PICTURES[sealName].file); f.seal:Show() else f.seal:Hide() end
-    QG.SafeSetText(f.gname, (not inactive and g and g.title) or "No guide active")
+    QG.SafeSetText(f.gname, (not inactive and g and g.title) or "Illustrated guide stopped")
     local zoneName
     if g and i then
         local vis = GV.Visible(g)
@@ -1476,7 +1485,7 @@ function GV.Paint()
     end
     -- step
     local title, detail = GV.StepText(s)
-    if inactive then title, detail = "Guide paused", "Open Guides to choose a route." end
+    if inactive then title, detail = "", "Open Guides to choose a route." end
     if s then
         f.icon:SetTexture(QG.MEDIA .. (GV.ICONS[s.k] or "guides\\step_note")); f.icon:Show()
     else
@@ -1597,9 +1606,10 @@ function GV.Paint()
         b:ClearAllPoints()
         b:SetPoint("LEFT", f.footer, "LEFT", portion * (j - 0.5) - b:GetWidth() / 2, 0)
     end
-    f.back:SetEnabled(not inactive and (i or 1) > 1)
-    f.skip:SetEnabled(not inactive and i ~= nil and i < (n or 0))
-    f.arrow:SetEnabled(not inactive)
+    local showStepControls = not inactive and not chooserOnly
+    f.back:SetEnabled(showStepControls and (i or 1) > 1)
+    f.skip:SetEnabled(showStepControls and i ~= nil and i < (n or 0))
+    f.arrow:SetEnabled(showStepControls)
     f.guides:SetText(f.guidePanelOpen and "Close list" or "Guides")
     f:SetSize(width, windowH)
     f:SetScale(math.min(1, math.max(0.1, (screenW - 36) / width), math.max(0.1, (screenH - 40) / windowH)))
