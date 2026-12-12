@@ -346,13 +346,31 @@ local function drawOverlays(id, L1, scale)
     end
 end
 
-function M:SetMap(id, fromHistory)
+local artRetryDelays = { 0.25, 1, 3 }
+local pendingArtRetry
+
+local function retryMissingArt(id, attempt)
+    local delay = artRetryDelays[attempt]
+    if not delay or pendingArtRetry or not (C_Timer and C_Timer.After) then return end
+    local function retry()
+        if pendingArtRetry ~= retry then return end
+        pendingArtRetry = nil
+        if mapID == id and box:IsVisible() then M:SetMap(id, true, attempt + 1) end
+    end
+    pendingArtRetry = retry
+    C_Timer.After(delay, retry)
+end
+
+function M:SetMap(id, fromHistory, retryAttempt)
     if not box or not id then return end
     if mapID and id ~= mapID and not fromHistory then
         table.insert(history, mapID)
         if #history > 30 then table.remove(history, 1) end
     end
-    if id ~= mapID then M.zoom, M.panX, M.panY = 1, 0, 0 end
+    if id ~= mapID then
+        pendingArtRetry = nil
+        M.zoom, M.panX, M.panY = 1, 0, 0
+    end
     mapID = id
     if nav.back then nav.back:SetEnabled(#history > 0) end
     local layers = C_Map and C_Map.GetMapArtLayers and C_Map.GetMapArtLayers(id)
@@ -372,8 +390,11 @@ function M:SetMap(id, fromHistory)
     local i = info(id)
     if nav.up then nav.up:SetEnabled(i and i.parentMapID and i.parentMapID > 0 or false) end
     if not L1 or not textures or #textures == 0 then
-        emptyText:Show(); art:Hide(); return
+        emptyText:Show(); art:Hide()
+        retryMissingArt(id, retryAttempt or 1)
+        return
     end
+    pendingArtRetry = nil
     emptyText:Hide(); art:Show()
     -- fill the frame: size to the map's own aspect, crop the rare odd one
     local bw, bh = box:GetWidth(), box:GetHeight()
