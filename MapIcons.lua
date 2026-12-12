@@ -1736,15 +1736,16 @@ local function moverTick(_, el)
     if z ~= lastZoom then moving = true; lastZoom = z end
     -- knockbacks, taxis and boats move you with speed 0 on some clients
     if not moving and m and C_Map and C_Map.GetPlayerMapPosition then
-        local pos = QG.SV(C_Map.GetPlayerMapPosition(m, "player"))
-        local x, y
-        if pos and pos.GetXY then x, y = pos:GetXY() end
-        if x and (x ~= lastPX or y ~= lastPY) then moving = lastPX ~= nil; lastPX, lastPY = x, y end
+        local x, y = playerMapPosition(m)
+        if not x or not y then clearMinimapZone(); return end
+        if x ~= lastPX or y ~= lastPY then moving = lastPX ~= nil; lastPX, lastPY = x, y end
     end
     if not moving then return end
     mmCtxStamp = nil
     if QG._perf then QG._perf.mmFast = (QG._perf.mmFast or 0) + 1 end
-    local mapID = mmContext().pMap
+    local context = mmContext()
+    if not context.ok then clearMinimapZone(); return end
+    local mapID = context.pMap
     for i = 1, n do
         local p = mmPins[i]
         local e = p and p.qgEntry
@@ -1823,7 +1824,11 @@ function MI:RefreshMinimap()
     if not mapID or mapID ~= lastMM.mapID then clearMinimapZone() end
     if not mapID then return end
     local px, py = playerMapPosition(mapID)
-    local posK = math.floor((px or 0) * 500 + 0.5) * 1000 + math.floor((py or 0) * 500 + 0.5)
+    if not px or not py then
+        if lastMM.built then clearMinimapZone() end
+        return
+    end
+    local posK = math.floor(px * 500 + 0.5) * 1000 + math.floor(py * 500 + 0.5)
     if not QG:Get("mapFadeNearPlayer") then px, py = nil, nil end
     local active = QG.ActiveQuest()
     local pinSignature = collectSig(mapID)
