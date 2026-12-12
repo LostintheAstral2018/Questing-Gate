@@ -189,7 +189,7 @@ function W.Set(mapID, x, y, title, opts)
     -- Refreshes of an unchanged automatic destination keep the same owner
     -- object and marker. Manual sends still acknowledge the player's action.
     -- A failed/missing handoff must remain retryable.
-    if opts.silent and previous and previous.mapID == mapID and previous.x == x and previous.y == y
+    if opts.silent and previous and not previous.pinQuests and previous.mapID == mapID and previous.x == x and previous.y == y
         and previous.title == (title or "Waypoint") and previous.noHandoff == (opts.noHandoff and true or false) then
         local stillOwned = previous.handedOff and canHandoff and QG.TomTom.Owns and QG.TomTom.Owns(previous.tomtomUID)
         if stillOwned or (not previous.handedOff and not canHandoff) then
@@ -246,8 +246,24 @@ function W.SetFromEntry(e)
     if not mapID and C_Map and C_Map.GetBestMapForUnit then
         mapID = QG.SV(C_Map.GetBestMapForUnit("player"))
     end
-    return W.Set(mapID, x, y, title)
+    local waypoint, handed = W.Set(mapID, x, y, title)
+    if waypoint and e.questId then
+        local quests = { [e.questId] = true }
+        for _, member in ipairs(e.members or {}) do
+            if member.questId then quests[member.questId] = true end
+        end
+        waypoint.pinQuests = quests
+    end
+    return waypoint, handed
 end
+
+QG:RegisterEvent("QUEST_REMOVED", function(id)
+    local quests = current and current.pinQuests
+    if quests and quests[id] then
+        quests[id] = nil
+        if not next(quests) then W.Clear() end
+    end
+end)
 
 function W.Tick()
     if not current then

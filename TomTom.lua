@@ -7,13 +7,17 @@ local T = QG.TomTom
 
 -- Keep only our current destination. Never remove a point created by the
 -- player or another addon, and do not rely on TomTom's global clear commands.
-local ownedUID, ownedTomTom
+local ownedUID, ownedTomTom, ownedQuestID
 function T.Clear(uid)
     if not ownedUID or (uid ~= nil and uid ~= ownedUID) then return false end
     local ok = pcall(ownedTomTom.RemoveWaypoint, ownedTomTom, ownedUID)
-    if ok then ownedUID, ownedTomTom = nil, nil end
+    if ok then ownedUID, ownedTomTom, ownedQuestID = nil, nil, nil end
     return ok
 end
+
+QG:RegisterEvent("QUEST_REMOVED", function(id)
+    if id and id == ownedQuestID then T.Clear(ownedUID) end
+end)
 
 function T.Available()
     local TT = _G.TomTom
@@ -103,7 +107,7 @@ function T.Send(questId, mapID, x, y, title, options)
         ok, uid = pcall(TT.AddMFWaypoint, TT, mapID, x01, y01, opts)
     end
     if ok and uid then
-        ownedUID, ownedTomTom = uid, TT
+        ownedUID, ownedTomTom, ownedQuestID = uid, TT, questId
     end
     if ok and uid and TT.SetCrazyArrow then
         pcall(TT.SetCrazyArrow, TT, uid, 15, title)
