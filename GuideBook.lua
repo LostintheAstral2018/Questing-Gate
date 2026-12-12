@@ -608,7 +608,16 @@ end
 function MG.Use(key)
     local G = GD(); if not G then return false end
     key = key or sel
-    if key == "none" then QG:Set("guideOn", false); G.HidePanel(); G.SyncArrow(nil); return true end
+    if key == "none" then
+        QG:Set("guideOn", false)
+        G.HidePanel()
+        G.SyncArrow(nil)
+        if QG.ActiveGuide and QG.ActiveGuide.IsBook() and QG.GuideViewer then
+            QG.GuideViewer.Stop()
+            QG.GuideViewer.Hide()
+        end
+        return true
+    end
     QG:Set("guideOn", true)
     local r = (key == "ours") and ourRoute() or G.ByKey("my" .. tostring(key))
     if not r then return false end
