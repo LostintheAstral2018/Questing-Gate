@@ -209,7 +209,30 @@ local function replacement(pins,regions,mapID,selected)
     return out
 end
 
-function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected,nativePOIStamp)
+-- The Atlas already paints the game's active POI while the area sampler runs.
+-- Avoid drawing a second, conflicting position for that same quest meanwhile.
+local function provisionalPins(pins,point)
+    if not point then return pins end
+    local kept={}
+    for _,pin in ipairs(pins) do
+        local onlyActive=pin.kind=="spawn" and not pin.edge and pin.questId==point.q
+        for _,member in ipairs(pin.members or {}) do
+            if member.questId~=point.q then onlyActive=false;break end
+        end
+        local x,y=pin.trueX or pin.x,pin.trueY or pin.y
+        local differs=type(x)=="number" and type(y)=="number"
+            and (math.abs(x-point.x)>=0.00001 or math.abs(y-point.y)>=0.00001)
+        if onlyActive and differs then
+            pending.reconcile=true
+        else
+            kept[#kept+1]=pin
+        end
+    end
+    if #kept==#pins then return pins end
+    return kept
+end
+
+function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected,nativePOIStamp,point)
     local ids,allowed={},{}
     for _,id in ipairs(questIDs) do
         local ready=QG.Data and QG.Data.QuestReadyToTurnIn and QG.Data.QuestReadyToTurnIn(id)
@@ -230,7 +253,8 @@ function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected,nativePOIStam
         end
         return pins
     end
-    if pending and pending.key==key then return pins end
+    if point and not allowed[point.q] then point=nil end
+    if pending and pending.key==key then return provisionalPins(pins,point) end
     self:Cancel()
     if #ids==0 or not C_Timer or not C_Timer.After or not acquire(host,art,mapID,ids) then
         self.status="unavailable";cache={key=key};return pins
@@ -275,14 +299,15 @@ function NA:Apply(host,art,mapID,questIDs,pins,_signature,selected,nativePOIStam
         started=clock()
         local ok,regions,why=coroutine.resume(thread)
         if not ok or coroutine.status(thread)=="dead" then
+            local reconcile=pending and pending.reconcile
             pending=nil;clearProbe()
             cache={key=key,regions=ok and regions or nil}
             self.status=ok and (why or "ready") or "unavailable"
-            if ok and regions and #regions>0 then QG:Fire("NATIVE_AREAS_READY") end
+            if reconcile or (ok and regions and #regions>0) then QG:Fire("NATIVE_AREAS_READY") end
         else later(resume) end
     end
     later(resume)
-    return pins
+    return provisionalPins(pins,point)
 end
 
 -- A native notification also covers changes to the blob shape when

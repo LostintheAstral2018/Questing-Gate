@@ -745,7 +745,6 @@ local function buildPageContent(parent, x0, y0, onHeight, page, action)
 
         addHeader("Icon sizes")
         appendSlider(parent, items, "mapPinSize", 0.7, 1.5, 0.05, function(v) return "Map icon size: " .. math.floor(v * 100 + 0.5) .. "%" end)
-        appendSlider(parent, items, "mapPinGlow", 0, 1, 0.05, function(v) return "Map icon glow: " .. math.floor(v * 100 + 0.5) .. "%" end)
         appendSlider(parent, items, "mapPinFade", 0.15, 1, 0.05, function(v) return "Map icon visibility: " .. math.floor(v * 100 + 0.5) .. "%" end)
         appendSlider(parent, items, "mapPinSizeAvailable", 0.5, 2.0, 0.05, function(v) return "Available '!' size: " .. math.floor(v * 100 + 0.5) .. "%" end)
         appendSlider(parent, items, "mapPinSizeTurnin", 0.5, 2.0, 0.05, function(v) return "Turn-in '?' size: " .. math.floor(v * 100 + 0.5) .. "%" end)

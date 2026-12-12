@@ -484,14 +484,17 @@ function GV.SetIndex(i, manual)
     GV.Refresh()
 end
 function GV.Next()
-    local i, _, step, g = GV.Index()
-    if not i then return end
+    local i, n, step, g = GV.Index()
+    if not i or i >= n then return end
     local c = cdb()
     c.skipped = c.skipped or {}; c.skipped[g.key] = c.skipped[g.key] or {}
     if step and not GV.Done(step) then c.skipped[g.key][GV.Visible(g)[i]] = true end
     GV.SetIndex(i + 1, false)
 end
-function GV.Back() local i = GV.Index(); if i then GV.SetIndex(i - 1) end end
+function GV.Back()
+    local i = GV.Index()
+    if i and i > 1 then GV.SetIndex(i - 1) end
+end
 
 function GV.Select(key)
     local c = cdb()

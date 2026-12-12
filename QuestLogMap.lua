@@ -187,6 +187,17 @@ function M:RefreshPins(silent)
     table.sort(nativeRows)
     M.nativePOIStamp = table.concat(nativeRows, ",")
     local active = QG.MapIcons and QG.MapIcons.ActiveMapQuest and QG.MapIcons.ActiveMapQuest()
+    local activePoint = seen[active]
+    local tracked = QG.Data and QG.Data.IsQuestTracked
+    M.nativeActiveObjective = nil
+    -- Only a usable native POI can stand in for an indexed marker.
+    if activePoint and activePoint.kind == "objective" and QG:Get("mapObjectiveSpawns")
+        and (not QG:Get("mapHideUntracked") or not tracked or tracked(active))
+        and not (QG.MapIcons.HideOnContinent and QG.MapIcons.HideOnContinent(mapID))
+        and not (QG:Get("mapHideUnexplored") and not QG:Get("revealUnexplored")) then
+        activePoint.mapID = mapID
+        M.nativeActiveObjective = activePoint
+    end
     local function addWaypoint(id)
         if id and not seen[id] and C_QuestLog and C_QuestLog.GetNextWaypoint then
             local ok2, wm, wx, wy = pcall(C_QuestLog.GetNextWaypoint, id)
@@ -264,8 +275,8 @@ function M:RefreshPins(silent)
                 and (QG:Get("mapShowAllQuests") or e.q == active)
                 and (not filterWatch or not isTracked or isTracked(e.q))
         end
-        -- Keep the active quest's game-provided point even when the
-        -- database also has objective locations elsewhere in its area.
+        -- Prefer the active quest's game-provided point until a matching
+        -- indexed objective or a measured native area can represent it.
         if show and not hideContinent and ((e.q == active and not haveExact[e.q]) or not have[e.q]) then
             drawn = drawn + 1
             if drawn == 1 and markers and markers.PinFadePlayerPosition then

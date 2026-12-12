@@ -251,9 +251,7 @@ local function nearFadeMul(mapID, x, y)
     return fadeAtPlayerPosition(x, y, pinFadePlayerPosition(mapID))
 end
 
--- Size / glow / fade from settings. Pins are always square and integer-sized.
--- Glow is off at the 1.7.3 default (0); when the player turns it up it is a
--- tight 1.08x halo, never a ring wider than the gold rim.
+-- Size and fade from settings. Pins are square and integer-sized.
 -- fadeMul (optional) is an extra 0-1 multiplier (near-player fade).
 local function basePinLook()
     return clamp(QG:Get("mapPinSize"), 0.7, 1.5), clamp(QG:Get("mapPinFade"), 0.15, 1)
@@ -326,9 +324,7 @@ local function applyLook(p, baseW, baseH, fadeMul)
         -- Inside the rim, not hanging off the corner.
         p.badge:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 1, 1)
     end
-    -- 2.0.0-beta.10: no coloured glow rings at all. The game's own
-    -- icon is the mark. The mapPinGlow slider is kept in settings
-    -- but does not paint a ring (Scott: thick rings became a blob).
+    -- Thick glow rings obscured quest targets. Keep the icon itself clear.
     if p.glow then
         p.glow:Hide()
     end
@@ -1380,7 +1376,10 @@ function MI:RefreshLog(force)
     end
     MI.usedNativeBlob = nativeOk
     if nativeOk and QG:Get("mapObjectiveSpawns") and QG.NativeAreas then
-        pins = QG.NativeAreas:Apply(host, art, mapID, QG.QuestBlob.questIDs or qids, pins, collectCache.sig, selected, nativePOIStamp)
+        local point = M.nativeActiveObjective
+        if point and (point.q ~= active or point.mapID ~= mapID) then point = nil end
+        pins = QG.NativeAreas:Apply(host, art, mapID, QG.QuestBlob.questIDs or qids, pins,
+            collectCache.sig, selected, nativePOIStamp, point)
         if QG:Get("mapHideUnexplored") and not QG:Get("revealUnexplored") then
             local explored = {}
             for _,e in ipairs(pins) do
