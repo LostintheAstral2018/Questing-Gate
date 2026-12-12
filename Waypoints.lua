@@ -265,15 +265,19 @@ function W.Tick()
         return
     end
     ensure():Show()
-    local d = W.Distance()
-    local angle = W.Bearing()
-    local facing = GetPlayerFacing and QG.SV(GetPlayerFacing()) or 0
-    if arrow and arrow.SetRotation and angle then
-        pcall(arrow.SetRotation, arrow, angle - facing)
+    local d, reason = W.Distance()
+    local angle = d and W.Bearing()
+    if angle then
+        local facing = GetPlayerFacing and QG.SV(GetPlayerFacing()) or 0
+        if arrow.SetRotation then pcall(arrow.SetRotation, arrow, angle - facing) end
+        arrow:Show()
+    else
+        arrow:Hide()
     end
     if QG.SafeSetText then
         QG.SafeSetText(titleFS, current.title or "Waypoint")
-        QG.SafeSetText(distFS, d and fmtDist(d) or "another continent")
+        local status = reason == "other continent" and "another continent" or "Position unavailable"
+        QG.SafeSetText(distFS, d and fmtDist(d) or status)
     end
     if d and d <= ARRIVE then
         -- Require that we actually approached (not a set-on-top-of-yourself).
