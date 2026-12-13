@@ -1714,7 +1714,61 @@ end
 
 local lastMM = { mapID = nil, sig = nil, posK = nil, built = false }
 local moverAcc, lastFacing, lastZoom, lastPX, lastPY = 0, nil, nil, nil, nil
+-- Forever draws its own yellow question marks. QuestPOIs is a minimap
+-- filter, not a quest ID or a stable tracking index. Borrow it only while
+-- a QG turn-in fits inside the minimap. Never change other tracking rows.
+local setTurnInVisible
+do
+    local visible, owned, busy, manual, exiting = false, false, false, false, false
+
+    local function reconcile()
+        local api = C_Minimap
+        local id = Enum and Enum.MinimapTrackingFilter and Enum.MinimapTrackingFilter.QuestPOIs
+        if not id or not api or not api.GetNumTrackingTypes or not api.GetTrackingFilter
+            or not api.GetTrackingInfo or not api.SetTracking then return end
+        for i = 1, api.GetNumTrackingTypes() do
+            local row = api.GetTrackingFilter(i)
+            if row and QG.SV(row.filterID) == id then
+                local info = api.GetTrackingInfo(i)
+                local active = info and QG.SV(info.active)
+                if type(active) ~= "boolean" then return end
+                if owned and active then
+                    -- An external change wins for the rest of this session.
+                    owned, manual = false, true
+                elseif visible and active then
+                    api.SetTracking(i, false)
+                    owned = true
+                elseif not visible and owned then
+                    api.SetTracking(i, true)
+                    owned = false
+                end
+                return
+            end
+        end
+    end
+
+    local function sync()
+        if busy or manual or (not visible and not owned) then return end
+        if InCombatLockdown and InCombatLockdown() then return end
+        busy = true
+        pcall(reconcile)
+        busy = false
+    end
+
+    setTurnInVisible = function(value)
+        if exiting or visible == value then return end
+        visible = value
+        sync()
+    end
+    QG:RegisterEvent("MINIMAP_UPDATE_TRACKING", sync)
+    QG:RegisterEvent("PLAYER_REGEN_ENABLED", sync)
+    QG:RegisterEvent("PLAYER_LOGOUT", function()
+        exiting, visible = true, false
+        sync()
+    end)
+end
 local function clearMinimapZone()
+    setTurnInVisible(false)
     hideFrom(mmPins, 1)
     MI.mmCount, lastMM.built, mmCtxStamp = 0, false, nil
     lastPX, lastPY = nil, nil
@@ -1761,11 +1815,14 @@ local function moverTick(_, el)
     local context = mmContext(m, x, y)
     if not context.ok then clearMinimapZone(); return end
     local mapID = context.pMap
+    local turnInVisible = false
     for i = 1, n do
         local p = mmPins[i]
         local e = p and p.qgEntry
-        if e and not e.edge then mmPlace(p, e.mapID or mapID, e.x, e.y, context) end
+        if e and not e.edge and mmPlace(p, e.mapID or mapID, e.x, e.y, context)
+            and e.kind == "turnin" then turnInVisible = true end
     end
+    setTurnInVisible(turnInVisible)
 end
 function MI.StartMinimapMover(host)
     if host and host.SetScript and not host._qgMover then
@@ -1860,6 +1917,7 @@ function MI:RefreshMinimap()
     local context = mmContext(mapID, px, py)
     if not context.ok then clearMinimapZone(); return end
     if not QG:Get("mapFadeNearPlayer") then px, py = nil, nil end
+    local turnInVisible = false
     if reuse then
         -- Same pin list; the player moved. Re-place and update near-fade
         -- without walking the database or restyling icons.
@@ -1876,9 +1934,12 @@ function MI:RefreshMinimap()
                     if p.badge then p.badge:SetAlpha(alpha) end
                     p._qgAlpha = alpha
                 end
-                mmPlace(p, e.mapID or mapID, e.x, e.y, context)
+                if mmPlace(p, e.mapID or mapID, e.x, e.y, context) and e.kind == "turnin" then
+                    turnInVisible = true
+                end
             end
         end
+        setTurnInVisible(turnInVisible)
         lastMM.posK = posK
         return
     end
@@ -1919,12 +1980,14 @@ function MI:RefreshMinimap()
         if not mmPlace(p, e.mapID or mapID, e.x, e.y, context) then
             -- hidden; keep the frame for the pool
         else
+            if e.kind == "turnin" then turnInVisible = true end
             p:SetFrameLevel(host:GetFrameLevel() + 1)
         end
         end -- not e.edge
     end
     hideFrom(mmPins, i + 1)
     MI.mmCount = i
+    setTurnInVisible(turnInVisible)
     lastMM.mapID, lastMM.sig, lastMM.posK, lastMM.built = mapID, sig, posK, true
     if QG.Compat and QG.Compat.RaiseForeignMinimap then QG.Compat:RaiseForeignMinimap() end
 end
