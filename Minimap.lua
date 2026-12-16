@@ -42,7 +42,7 @@ local function fade(r)
     r:SetAlpha(0)
 end
 local function fadeTexture(r) if kind(r) == "Texture" then fade(r) end end
-local stockRim = { "MinimapBorder", "MinimapCompassTexture", "MinimapNorthTag", "Minimap.Border" }
+local stockRim = { "MinimapBorder", "MinimapCompassTexture", "MinimapCompassTextureUnderlay", "MinimapNorthTag", "Minimap.Border" }
 local function fadeStockRim()
     for _, name in ipairs(stockRim) do
         local region = G(name)
@@ -371,6 +371,23 @@ function MM.ApplyMask(on)
 end
 
 ------------------------------------------------------------------------
+-- Forever resets the mask and both compass textures in UpdateMinimapConfig.
+-- Reconcile after that write, including a change to rotating mode.
+local hookedCluster
+local function restoreSkin()
+    if not active then return end
+    if inCombat() then MM.maskDirty = true; MM.QueueLayout(); return end
+    fadeStockRim()
+    MM.ApplyMask(true)
+    MM.QueueLayout()
+end
+local function watchConfig()
+    local cluster = G("MinimapCluster")
+    if cluster and cluster ~= hookedCluster and hooksecurefunc and type(cluster.UpdateMinimapConfig) == "function"
+        and pcall(hooksecurefunc, cluster, "UpdateMinimapConfig", restoreSkin) then
+        hookedCluster = cluster
+    end
+end
 local function build()
     local Minimap = G("Minimap")
     if type(Minimap) ~= "table" or not Minimap.GetWidth then return false end
@@ -459,7 +476,7 @@ local function build()
         Minimap:HookScript("OnSizeChanged", function() MM.QueueLayout() end)
         Minimap:HookScript("OnShow", function()
             for _, o in ipairs(skins) do syncVisibility(o) end
-            MM.QueueLayout()
+            restoreSkin()
         end)
         Minimap:HookScript("OnHide", function() for _, o in ipairs(skins) do o:Hide() end end)
     end
@@ -811,6 +828,10 @@ function MM.Layout()
     if type(Minimap) ~= "table" or not Minimap.GetCenter then return end
     -- Reconcile stock art when the client replaces or restores a rim texture.
     fadeStockRim()
+    if MM.maskDirty then
+        MM.ApplyMask(true)
+    end
+    MM.maskDirty = nil
     fitRingLayer(Minimap)
     local geo = MM.geo
     geo.W = math.max(1, math.min(Minimap:GetWidth(), Minimap:GetHeight()))
@@ -983,6 +1004,8 @@ function MM:Apply()
             for f, lv in pairs(raised) do if ring then pcall(f.SetFrameLevel, f, ring:GetFrameLevel() + 2) end end
         end
         active = true
+        watchConfig()
+        fadeStockRim()
         setShown(true)
         MM.QueueLayout()
         -- addons that create their minimap button late
@@ -1001,6 +1024,10 @@ function MM:Apply()
     end
 end
 
+QG:RegisterEvent("PLAYER_ENTERING_WORLD", function()
+    if active then watchConfig(); restoreSkin()
+    elseif not built and QG:Get("minimapSkin") then MM:Apply() end
+end)
 QG:On("LOGIN", function()
     if C_Timer then C_Timer.After(0.5, function() MM:Apply() end) else MM:Apply() end
 end)

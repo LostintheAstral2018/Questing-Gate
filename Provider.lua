@@ -3725,7 +3725,9 @@ local function queuePinsDirty(inventoryOnly)
         end
     end
     local now = GetTime and GetTime()
-    local delay = now and (lastPinFlush and math.max(0, 0.40 - (now - lastPinFlush)) or 0) or 0.40
+    -- Keep expensive listeners out of the first NPC interaction frames.
+    -- The leading window batches confirmation, inventory and log changes.
+    local delay = math.max(0.12, now and lastPinFlush and (0.40 - (now - lastPinFlush)) or 0)
     if QG.SafeAfter then
         QG.SafeAfter(delay, fire)
     elseif C_Timer and C_Timer.After then

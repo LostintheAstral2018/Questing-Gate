@@ -1,11 +1,11 @@
-QuestingGate 2.1.27
-
-quest pickup: 68 passed, 0 failed (simulated native event order; no client verification)
-Quest map checks: 12 passed, 0 failed
-Minimap skin checks: 12 passed, 0 failed
+Questing Gate 2.1.27-beta.29
+Offline WoW API simulations tested under Lua 5.1 and 5.4
+Parsed 100
+47 combined character, tracker, routing, diary, party and map checks passed
 Fallback marker checks: 8 passed, 0 failed
 map workload checks: 22 passed, 0 failed
+Minimap skin checks: 14 passed, 0 failed
 25 native-area assertions passed (native point-query boundary simulated)
-98 Lua files parsed. 3 manifests match 2.1.27 and every listed file exists.
-
-Offline checks simulate the WoW boundary. Scott owns the in-game checks.
+Quest map checks: 13 passed, 0 failed
+quest pickup: 69 passed, 0 failed (simulated native event order; no client verification)
+Live WoW Forever rendering, NPC timing, party communication and guide travel remain unverified.

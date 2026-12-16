@@ -2,7 +2,7 @@ local _, QG = ...
 local Plan = {}
 QG.PartyPlan = Plan
 
-local W, H, PAGE, LIMIT = 660, 560, 6, 48
+local W, H, PAGE, LIMIT = 660, 560, 6, 200
 local GOLD = QG.COLORS.goldText
 local CATEGORY = { "Together", "Catch-up", "Turn in", "Check progress", "Guide step" }
 local frame, model, chosen, page, pending
@@ -112,6 +112,7 @@ function Plan.Build()
             if not reported and party.PlanNativeProgress(member, index) then
                 status, text = "active", "In log · progress unknown"
             end
+            if status == "unknown" and party.Status then text = party.Status(member,id,index) end
             if status == "active" then peerActive = peerActive + 1 end
             if status == "ready" then peerReady = peerReady + 1 end
             if status == "check" then checked = checked + 1 end
@@ -123,15 +124,15 @@ function Plan.Build()
             end
             details[#details + 1] = { name = member.label, text = text }
         end
-        if peerActive + peerReady + checked + guides > 0 then
+        if localLog[id] or peerActive + peerReady + checked + guides > 0 then
             local own, text
             if localLog[id] then own, text = localProgress(id)
             elseif QG.QuestIsFlaggedCompleted(id) then own, text = "completed", "Past completion recorded"
-            else own, text = "unknown", "Quest absent from your log" end
+            else own, text = "unknown", party.AbsentState and party.AbsentState(id) == "N" and "Not started" or "Unknown" end
             local active = peerActive + (own == "active" and 1 or 0)
             local ready = peerReady + (own == "ready" and 1 or 0)
             local hasPeerProgress = peerActive + peerReady + checked > 0
-            local kind = not hasPeerProgress and 5 or active >= 2 and 1 or active > 0 and 2 or ready > 0 and 3 or 4
+            local kind = not hasPeerProgress and (guides > 0 and 5 or 4) or active >= 2 and 1 or active > 0 and 2 or ready > 0 and 3 or 4
             table.insert(details, 1, { name = "You", text = text })
             rows[#rows + 1] = { id = id, kind = kind, active = active, ready = ready, guides = guides,
                 inLog = localLog[id] ~= nil, details = details, peerActive = peerActive, peerReady = peerReady }
@@ -146,11 +147,11 @@ function Plan.Build()
         local row = rows[i]
         local quest = data and data.GetQuest and data.GetQuest(row.id)
         row.name = plainText(quest and quest.name) or (row.inLog and plainText(QG.QuestTitle(row.id))) or nil
-        if row.name or row.inLog then
+        do
             row.name = row.name or ("Quest " .. row.id)
             local me = row.details[1]
             if not row.inLog and data and quest and data.IsAvailable and data.IsAvailable(quest, true) then
-                me.text = "You can pick up this quest"
+                me.text = me.text .. " · Available to pick up"
                 if row.kind > 2 then row.kind = 2 end
                 local starter = data.QuestGiverSpot and data.QuestGiverSpot(row.id)
                 if starter then
@@ -399,6 +400,7 @@ local function queueRefresh()
     end)
 end
 
+QG:On("PARTY_STATUS_CHANGED", queueRefresh)
 QG:On("PARTY_QUESTS_CHANGED", queueRefresh)
 QG:On("PARTY_GUIDE_CHANGED", queueRefresh)
 QG:RegisterEvent("QUEST_LOG_UPDATE", queueRefresh)

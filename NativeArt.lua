@@ -1,4 +1,4 @@
--- Questing Gate - painted map icons, with a native-art fallback.
+-- Questing Gate - client quest glyphs and painted objective icons.
 -- Copyright (c) 2026 Lost in the Astral LLC. All rights reserved. See LICENSE.txt.
 --
 -- 2.0.0-beta.12: map marks use our own original painted icons
@@ -10,7 +10,7 @@
 -- original LITA paintings. They are not Questie art and they are not
 -- a trace of Questie's Icons folder.
 --
--- Resolution order, for each mark:
+-- Client quest glyphs take priority. Legacy fallback sources:
 --   1. Our painted TGA (Interface\AddOns\QuestingGate\media\qicon_*),
 --      tried with SetTexture. Addon files often have no FileID, so we
 --      do not treat a GetFileIDFromPath of 0 as "missing".
@@ -330,9 +330,40 @@ local FILE_REQUIRE_ID = {
     ["Interface\\WorldMap\\UI-QuestPoi-NumberIcons"] = true,
 }
 
+-- Refer to the player's installed artwork only. Keep the bundled glyph
+-- whenever the client cannot positively identify a texture.
+local objectiveFile = {
+    slay="Ability_DualWield", loot="INV_Misc_Bag_10", interact="INV_Misc_Key_03",
+    explore="INV_Misc_Map_01", event="INV_Scroll_03", escort="Ability_Rogue_Sprint",
+    drop="INV_Misc_Bag_09", buy="INV_Misc_Coin_01", deliver="INV_Letter_15",
+    talk="INV_Letter_01",
+}
+local confirmed = {}
 local function resolve(tex, role)
     role = role or "slay"
-    -- 2.0.0-beta.12: our painted icon first, when we have one for this role.
+    -- Prefer the client glyphs at native resolution. Preserve the distinct
+    -- silver low-level marks and fall back when an atlas is absent.
+    if role ~= "available_trivial" and role ~= "complete_trivial" then
+        for _, name in ipairs(ATLAS[role] or {}) do
+            local ok, src = tryAtlas(tex, name)
+            if ok then return src end
+        end
+    end
+    if role == "objective" then
+        local ok, src = tryFile(tex, NA.POI_NUMBERICONS, true, NA.POI_CIRCLE_COORDS)
+        if ok then return src end
+    end
+    local file = objectiveFile[role]
+    if file and SetPortraitToTexture then
+        local path = "Interface\\Icons\\" .. file
+        if confirmed[file] == nil then confirmed[file] = fileExists(path) == true end
+        if confirmed[file] then
+            if tex.SetTexCoord then tex:SetTexCoord(0,1,0,1) end
+            local ok, result = pcall(SetPortraitToTexture,tex,path)
+            if ok and result ~= false and textureShows(tex) then return "portrait:" .. file end
+        end
+    end
+    -- Painted fallback for clients without verified artwork.
     local ours = NA.OUR[role]
     if ours then
         local ok, src = tryOurFile(tex, ours)
@@ -348,11 +379,7 @@ local function resolve(tex, role)
         local ok, src = tryFile(tex, path, true, NA.POI_CIRCLE_COORDS)
         if ok then return src end
     end
-    local atlases = ATLAS[role] or {}
-    for _, name in ipairs(atlases) do
-        local ok, src = tryAtlas(tex, name)
-        if ok then return src end
-    end
+
     -- Available and turn-in may use ObjectIconsAtlas. Objectives do not
     -- (those cells are padded minimap pips).
     if role ~= "objective" then
@@ -382,7 +409,7 @@ end
 -- if nothing could be resolved (the texture is then hidden).
 function NA.Set(tex, kind, pinStyle, iconKind)
     if not tex then return nil end
-    local role = roleOf(kind, pinStyle, iconKind)
+    local role = kind == "numbered" and "objective" or roleOf(kind, pinStyle, iconKind)
     -- Normalise aliases the style functions pass.
     if role == "turnin" then role = "complete" end
     if role == "turnin_repeatable" then role = "complete_repeatable" end

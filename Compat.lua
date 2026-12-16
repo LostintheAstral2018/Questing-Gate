@@ -365,8 +365,7 @@ local function fixCoord(v)
     end
     if type(v) == "string" then v = tonumber(v) end
     if type(v) ~= "number" then return nil end
-    if v > 1.5 and v <= 100 then return v / 100 end
-    if v > 100 then return v / 10000 end
+    if v > 1 then return v / 10000 end
     return v
 end
 
@@ -399,14 +398,15 @@ end
 -- live reference that we write into; RareScanner owns the original.
 local function snapshot(poi, mapID)
     if type(poi) ~= "table" then return nil end
-    local x = fixCoord(poi.x)
-    local y = fixCoord(poi.y)
+    local x = fixCoord(poi.x or poi.xCoord)
+    local y = fixCoord(poi.y or poi.yCoord)
+    if x and y and (x < 0 or y < 0 or x > 1 or y > 1) then return nil end
     if not x or not y then return nil end
     -- Same skip RareScanner itself applies in RefreshAllData:
     -- "worldmap" entities only appear as a live vignette, not as a
     -- standing icon.
     if poi.worldmap then return nil end
-    local tex = poi.Texture or poi.TopTexture
+    local tex = poi.Texture or poi.TopTexture or poi.texture or poi.iconFileID
     if (not tex or tex == "") and poi.isGroup and type(poi.POIs) == "table" and poi.POIs[1] then
         tex = poi.POIs[1].Texture
     end
@@ -442,7 +442,12 @@ local pinCache = {}
 local function collectFromGetMapPOIs(mapID)
     -- Once we know this RareScanner build does not expose GetMapPOIs,
     -- never look it up again and never surface an error string.
-    if rsAPIMissing then return nil end
+    if rsAPIMissing then
+        local rs = _G.RareScanner
+        local map = type(rs) == "table" and type(rs.private) == "table" and rs.private.RareScannerMap
+        if type(map) ~= "table" or type(map.GetMapPOIs) ~= "function" then return nil end
+        libs.RareScannerMap, rsAPIMissing = map, false
+    end
     local RSMap = rsLib("RareScannerMap")
     if not (RSMap and type(RSMap.GetMapPOIs) == "function") then return nil end
     local ok, pois = pcall(RSMap.GetMapPOIs, mapID, true, false)
@@ -453,7 +458,7 @@ local function collectFromGetMapPOIs(mapID)
     end
     if type(pois) ~= "table" then return nil end  -- malformed response: try another source
     local out = {}
-    for _, poi in ipairs(pois) do
+    for _, poi in pairs(pois) do
         local e = snapshot(poi, mapID)
         if e then out[#out + 1] = e end
     end
@@ -463,10 +468,10 @@ end
 
 local function walkPinIter(mapObj, template, mapID, out)
     if not (mapObj and mapObj.EnumeratePinsByTemplate) then return end
-    local ok, iter = pcall(mapObj.EnumeratePinsByTemplate, mapObj, template)
+    local ok, iter, state, key = pcall(mapObj.EnumeratePinsByTemplate, mapObj, template)
     if not ok or not iter then return end
     pcall(function()
-        for pin in iter do
+        for pin in iter, state, key do
             if type(pin) == "table" then
                 local poi = pin.POI
                 local e = snapshot(poi, mapID)
@@ -486,12 +491,12 @@ local function collectFromCanvas(mapObj, mapID)
     walkPinIter(mapObj, "RSGroupPinTemplate", mapID, out)
     -- Generic: any remaining pin that looks like a third-party POI.
     if mapObj.EnumerateAllPins then
-        local ok, iter = pcall(mapObj.EnumerateAllPins, mapObj)
+        local ok, iter, state, key = pcall(mapObj.EnumerateAllPins, mapObj)
         if ok and iter then
             pcall(function()
                 local seen = {}
                 for i = 1, #out do seen[out[i].entityID or out[i]] = true end
-                for pin in iter do
+                for pin in iter, state, key do
                     if type(pin) == "table" and type(pin.POI) == "table" then
                         local e = snapshot(pin.POI, mapID)
                         if e and not seen[e.entityID or e] then
@@ -721,7 +726,7 @@ local function ensureSilentProvider()
     function host:AcquirePin(template, a, b, ...)
         -- Entity / group: first arg after template is the POI.
         -- Overlay / guide: different signatures; return a dummy only.
-        local POI = a
+        local POI = type(a) == "table" and a or b
         if type(POI) == "table" and (template == "RSEntityPinTemplate" or template == "RSGroupPinTemplate") then
             local bucket = (template == "RSGroupPinTemplate") and self._pins.group or self._pins.entity
             bucket[#bucket + 1] = POI
@@ -927,6 +932,7 @@ end
 local rarePool = {}
 
 local function hideTooltip(self)
+    if GameTooltip and GameTooltip.IsOwned and not GameTooltip:IsOwned(self) then return end
     local ttLib = rsLib("RareScannerTooltip")
     if ttLib then
         if self and self.tooltip and type(ttLib.HideTooltip) == "function" then
@@ -1156,7 +1162,7 @@ function C:RefreshRarePins()
     end
     host = host or layer
     local base = (art.GetFrameLevel and art:GetFrameLevel()) or (host.GetFrameLevel and host:GetFrameLevel()) or 1
-    local above = base + 52
+    local above = base + 60
     if art.GetFrameStrata and host.SetFrameStrata then
         pcall(host.SetFrameStrata, host, art:GetFrameStrata() or "HIGH")
     end
@@ -1174,8 +1180,18 @@ function C:RefreshRarePins()
         if e.source == "dbm" and (not path or path == "") then
             path = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
         end
+        if not path or path == "" then
+            path = e.isContainer and "Interface\\Icons\\INV_Chest_03" or "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+        end
         setTex(p.icon, path)
+        local uv = e.POI and e.POI.TexCoords
+        if type(uv) == "table" and (#uv == 4 or #uv == 8) then
+            p.icon:SetTexCoord(unpack(uv))
+        else
+            p.icon:SetTexCoord(0, 1, 0, 1)
+        end
         if e.source ~= "dbm" and type(path) == "string" and path ~= "" then C.lastRareIcon = path end
+        if p.atlas then p.atlas:Hide() end
         if e.iconAtlas and type(e.iconAtlas) == "string" and e.iconAtlas ~= "" and p.atlas and p.atlas.SetAtlas then
             local ok = pcall(p.atlas.SetAtlas, p.atlas, e.iconAtlas)
             if ok and p.atlas.Show then p.atlas:Show() end

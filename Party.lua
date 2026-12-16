@@ -21,6 +21,7 @@ local SEND_GAP = 4        -- seconds between our own snapshots
 local MAX_LEN = 240       -- addon message payload limit is 255
 local STALE = 600         -- forget a member's snapshot after 10 minutes
 
+local queueHistory
 local remote = {}         -- name -> { t = time, quests = { [id] = { {h, n, done}, ... } } }
 local staging = {}        -- name -> partial snapshot being received
 local lastSent, pending, lastSig = 0, false, nil
@@ -172,6 +173,7 @@ function PQ.SendNow(force)
     -- Never commit a batch after any chunk failed; the next B replaces it.
     if not send("E") then return false end
     lastSig, lastSent, retryNeeded = sig, now(), false
+    if queueHistory then queueHistory() end
     return true
 end
 
@@ -215,15 +217,82 @@ local function parseInto(batch, payload)
     return true
 end
 
+-- H messages supplement a committed log snapshot. Report only IDs in
+-- current party logs and only with explicit completion sharing enabled.
+local historyPending, historyAt = false, -100
+local function historyEnabled()
+    return sync() and QG:Get("partyQuestHistory") and inParty()
+end
+local function absentState(id)
+    local api = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted or IsQuestFlaggedCompleted
+    local inLog = C_QuestLog and C_QuestLog.IsOnQuest
+    if not api or not inLog then return end
+    local ok, active = pcall(inLog,id)
+    if not ok or isSecret(active) or active ~= false then return end
+    local read, done = pcall(api,id)
+    if not read or isSecret(done) then return end
+    if done == true then return "C" end
+    if done == false then return "N" end
+end
+PQ.AbsentState = absentState
+queueHistory = function()
+    if historyPending or not historyEnabled() then return end
+    historyPending = true
+    local function flush()
+        historyPending = false
+        if not historyEnabled() or not ensurePrefix() then return end
+        historyAt = now()
+        prune()
+        local seen, message, count = {}, "H", 0
+        for _, peer in pairs(remote) do
+            for id in pairs(peer.quests) do
+                if not seen[id] then
+                    if count >= 200 then return end
+                    seen[id], count = true, count + 1
+                    local status = absentState(id)
+                    if status then
+                        local token = status .. id .. ";"
+                        if #message + #token > MAX_LEN then
+                            if not send(message) then return end
+                            message = "H"
+                        end
+                        message = message .. token
+                    end
+                end
+            end
+        end
+        if #message > 1 then send(message) end
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(math.max(.35,SEND_GAP-(now()-historyAt)),flush)
+    elseif now()-historyAt >= SEND_GAP then flush() else historyPending=false end
+end
+local function receiveHistory(peer, body)
+    if not peer or body == "" or not QG.QuestLogIds then return end
+    local wanted, incoming, cursor = {}, {}, 1
+    for _, id in ipairs(QG.QuestLogIds()) do wanted[id] = true end
+    for start, status, value, finish in body:gmatch("()([CN])(%d+);()") do
+        local id = tonumber(value)
+        if start ~= cursor or not id or id < 1 or id > 2147483647 then return end
+        cursor = finish
+        if wanted[id] and not peer.quests[id] then incoming[id] = status end
+    end
+    if cursor ~= #body + 1 or not next(incoming) then return end
+    peer.history = peer.history or {}
+    for id, status in pairs(incoming) do peer.history[id] = status end
+    return true
+end
+
 function PQ.OnMessage(prefix, msg, channel, sender)
     if isSecret(prefix) or isSecret(msg) or isSecret(sender) or isSecret(channel) then return end
-    if prefix ~= PREFIX or channel ~= "PARTY" or not inParty() then return end
+    if prefix ~= PREFIX or channel ~= "PARTY" or not inParty() or not sync() then return end
     if type(msg) ~= "string" or #msg > 255 or #msg == 0 then return end
     local current = prune()
     local who = canonical(sender)
     if not who or not current[who] then return end
     local kind, body = msg:sub(1, 1), msg:sub(2)
-    if kind == "R" and body == "" then
+    if kind == "H" and sync() then
+        if receiveHistory(remote[who],body) then QG:Fire("PARTY_STATUS_CHANGED",who) end
+    elseif kind == "R" and body == "" then
         PQ.Queue(true)
     elseif kind == "B" and body == "" then
         staging[who] = {t = now(), quests = {}, count = 0, chunks = 0}
@@ -237,6 +306,7 @@ function PQ.OnMessage(prefix, msg, channel, sender)
         if not batch then return end
         remote[who] = {t = now(), quests = batch.quests}
         staging[who] = nil
+        queueHistory()
         QG:Fire("PARTY_QUESTS_CHANGED", who)
     end
 end
@@ -267,7 +337,7 @@ function PQ.PlanRoster(includeProgress)
         local label = QG.SafeUnitName and QG.SafeUnitName(unit)
         local name = shortName(label) or ("Party member " .. unit:sub(6))
         local snapshot = sharing and key and remote[key]
-        members[#members + 1] = { unit = unit, name = name, key = key, quests = snapshot and snapshot.quests or nil }
+        members[#members + 1] = { unit = unit, name = name, key = key, history = snapshot and snapshot.history, quests = snapshot and snapshot.quests or nil }
     end
     return members
 end
@@ -304,7 +374,7 @@ function PQ.For(questID)
         local name = shortName(QG.SafeUnitName and QG.SafeUnitName(u))
         local key = unitKey(u)
         if name and key and not seen[key] then
-            local r = remote[key]
+            local r = sync() and remote[key]
             if r and (t - r.t) < STALE then
                 local objs = r.quests[questID]
                 if objs then
@@ -343,6 +413,38 @@ PQ.COLOR = { 0.67, 0.75, 1.00 }
 -- Kept for older callers (Optional.lua used to stub this).
 function QG.PartyQuestProgress(questID) return PQ.For(questID) end
 
+function PQ.Status(member,id,index)
+    local obj = member.quests and member.quests[id]
+    if obj then
+        if obj.complete then return "Ready to turn in" end
+        local text = progressText(obj)
+        if text == "done" then return "Objectives met" end
+        return text and ("In progress · "..text) or "In progress"
+    end
+    if PQ.PlanNativeProgress(member,index) then return "In progress" end
+    local state = member.history and member.history[id]
+    if state == "C" then return "Completed" end
+    if state == "N" then return "Not started" end
+    return "Unknown"
+end
+function PQ.AddTooltip(tt,id)
+    if not on() or not id then return end
+    local list = PQ.PlanRoster()
+    if #list == 0 then return end
+    local names,index = {},logIndexOf(id)
+    for _,m in ipairs(list) do names[m.name] = (names[m.name] or 0)+1 end
+    QG.SafeAddLine(tt,"Party quests",1,.82,0)
+    for _,m in ipairs(list) do
+        local label = names[m.name]>1 and m.key or m.name
+        QG.SafeAddLine(tt,label.."  ·  "..PQ.Status(m,id,index),.67,.8,1,true)
+    end
+end
+QG:On("SETTING_CHANGED",function(k)
+    if k=="trackerPartyProgress" or k=="partyQuestHistory" or k=="perfPartySync" or k=="*" then
+        if not sync() then remote,staging={},{}
+        elseif inParty() and ensurePrefix() then send("R"); PQ.Queue(true); queueHistory() end
+    end
+end)
 function PQ._reset() retryNeeded = false; remote, staging, lastSent, pending, lastSig = {}, {}, 0, false, nil end
 function PQ._remote() return remote end
 

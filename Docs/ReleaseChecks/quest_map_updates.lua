@@ -32,6 +32,7 @@ handlers.QUEST_REMOVED(124)
 handlers.ZONE_CHANGED_NEW_AREA()
 check(#notices == 0, "a quest update must not redraw pins inside native event dispatch")
 check(#timers == 1, "a quest event burst should schedule one flush")
+check(timers[1].delay>=.12 and timers[1].delay<=.40, "defer heavy redraw past initial NPC setup")
 flush()
 check(#notices == 1 and notices[1] == "DATA_PINS_DIRTY", "a quest event burst should deliver one redraw")
 notices = {}

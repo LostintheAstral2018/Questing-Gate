@@ -5,7 +5,7 @@ QuestingGate = QG
 
 -- Change these two lines to rename the addon's display name/colour.
 QG.NAME = "Questing Gate"
-QG.VERSION = "2.1.27"
+QG.VERSION = "2.1.27-beta.29"
 -- Cheap session counters for /qg perf. Modules increment these.
 QG._perf = {
     dirty = 0, tracker = 0, log = 0, logSkip = 0,
@@ -440,6 +440,7 @@ QG.DEFAULTS = {
     classPortraits = false,
     vendorPriceTooltip = false,
     wowheadLinks = false,
+    partyQuestHistory = false,
     trackerPartyProgress = true,   -- beta.33: on by default (quest log + tracker)
     dailyQuestShare = false,
     leadInWarnings = false,
@@ -479,9 +480,17 @@ function QG:Store()
     return QuestingGateDB.settings
 end
 
+-- Safeguards and performance limits do not enable any feature on their own.
+local setupGuards = {skipRepeatable=true, stopForCost=true, shiftPause=true,
+    perfMinimapMoving=true, perfBackgroundDB=true}
 function QG:Get(key)
     local v = self:Store()[key]
-    if v == nil then return self.DEFAULTS[key] end
+    if v == nil then
+        local db = QuestingGateCharDB
+        if db and db.useCharacter and db.setupV1 and db.setupV1.quiet and self.DEFAULTS[key] == true
+            and not setupGuards[key] then return false end
+        return self.DEFAULTS[key]
+    end
     return v
 end
 
@@ -699,7 +708,12 @@ QG:RegisterEvent("ADDON_LOADED", function(name)
     QuestingGateDB.ownData = QuestingGateDB.ownData or { version = 1, givers = {}, finishers = {}, objectives = {}, npcs = {}, objects = {}, quests = {}, drops = {}, townsfolk = {}, routes = {} }
     QuestingGateDB.flightTimes = QuestingGateDB.flightTimes or {}
     QuestingGateDB.boatTimes = QuestingGateDB.boatTimes or {}
+    local fresh = not QuestingGateCharDB or not next(QuestingGateCharDB)
     QuestingGateCharDB = QuestingGateCharDB or {}
+    if fresh then
+        QuestingGateCharDB.useCharacter = true
+        QuestingGateCharDB.setupV1 = { quiet = true, page = 1, choices = {} }
+    end
     QuestingGateCharDB.settings = QuestingGateCharDB.settings or {}
     QuestingGateCharDB.tracker = QuestingGateCharDB.tracker or {}
     QuestingGateCharDB.sellJunkExcept = QuestingGateCharDB.sellJunkExcept or {}
@@ -747,6 +761,8 @@ SlashCmdList.QUESTINGGATE = function(input)
     local cmd = strlower(strtrim(input or ""))
     if cmd == "" or cmd == "config" or cmd == "settings" then
         QG:ToggleWindow()
+    elseif cmd == "setup" and QG.Setup then
+        QG.Setup.Open()
     elseif cmd == "options" then
         QG:OpenGameOptions()
     elseif cmd == "on" or cmd == "off" then
@@ -900,7 +916,7 @@ SlashCmdList.QUESTINGGATE = function(input)
     elseif (cmd == "guides" or cmd:match("^guides ")) and QG.MyGuides then
         -- 2.0.7: your own guides (make, edit, share, import, choose)
         QG.MyGuides.Slash((input or ""):match("^%s*%S+%s*(.*)$"))
-    elseif cmd == "party plan" and QG.PartyPlan then
+    elseif (cmd == "party plan" or cmd == "party quests") and QG.PartyPlan then
         QG.PartyPlan.Toggle()
     elseif cmd == "party" and QG.PartyGuide then
         -- 2.0.7: your party's guide steps
@@ -956,6 +972,6 @@ SlashCmdList.QUESTINGGATE = function(input)
             QG:Print("Troubleshooting report is unavailable right now.")
         end
     else
-        QG:Print("commands: /qg (settings), /qg on, /qg off, /qg status, /qg tracker, /qg log, /qg minimap on|off, /qg data, /qg source, /qg browse, /qg search, /qg way, /qg profile save|load|list|delete, /qg trainall, /qg mail, /qg copychat, /qg wowhead <id>, /qg nosell <id>, /qg resetpos, /qg options, /qg reset, /qg resetcutscenes, /qg errors, /qg goals, /qg feedback, /qg diag, /qg perf, /qg perf details, /qg town, /qg prof, /qg gather, /qg classquests, /qg unlocks, /qg talents, /qg target, /qg item [name or ID], /qg sells <item>, /qg marks, /qg junk <item>, /qg stock watch <item>, /qg lowhp on|off|<percent>, /qg guide on|off|list|next|back, /qg guides, /qg report [share], /qg recap, /qg party, /qg party plan, /qg ask, /qg undo" .. ((QG.SoulShards and QG.SoulShards.IsWarlock()) and ", /qg shards" or ""))
+        QG:Print("commands: /qg (settings), /qg setup, /qg party quests, /qg on, /qg off, /qg status, /qg tracker, /qg log, /qg minimap on|off, /qg data, /qg source, /qg browse, /qg search, /qg way, /qg profile save|load|list|delete, /qg trainall, /qg mail, /qg copychat, /qg wowhead <id>, /qg nosell <id>, /qg resetpos, /qg options, /qg reset, /qg resetcutscenes, /qg errors, /qg goals, /qg feedback, /qg diag, /qg perf, /qg perf details, /qg town, /qg prof, /qg gather, /qg classquests, /qg unlocks, /qg talents, /qg target, /qg item [name or ID], /qg sells <item>, /qg marks, /qg junk <item>, /qg stock watch <item>, /qg lowhp on|off|<percent>, /qg guide on|off|list|next|back, /qg guides, /qg report [share], /qg recap, /qg party, /qg party plan, /qg ask, /qg undo" .. ((QG.SoulShards and QG.SoulShards.IsWarlock()) and ", /qg shards" or ""))
     end
 end
