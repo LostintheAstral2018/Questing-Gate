@@ -41,15 +41,15 @@ local LAYOUT = {
         { "trackerTooltip", "Show quest details on hover", "Point at a tracked quest to see more about it." },
         { "hideInRaid", "Hide addon windows during raids", "Hides the tracker and addon windows inside a raid or while fighting in a raid group." },
         { "trackerNextHub", "Suggest the next questing area", "Shows a suggested area below your tracked quests." },
-        { "trackerRouteLine", "Show your next route stop", "Shows the next stop in the Quest Log's turn-in route below your tracked quests." },
         { "trackerTownLine", "Remind me about bags and repairs", "Shows a reminder under your quests when bags are nearly full or gear is worn." },
         { "trackerProfLine", "Remind me to train professions", "Shows a reminder under your quests when you can train the next profession rank." },
         { "trackerSellerLine", "Show the nearest seller", "Shows the closest seller for the item you're looking up." },
-        { "trackerPartyProgress", "Party members on your quests", "Shows who in your party has each quest, with their progress when known." },
+        { "trackerPartyProgress", "Show party quest status in tooltips", "Shows who in your party has each quest, with their progress when known." },
         { "trackerGameFonts", "Use the game's font on the tracker", "Gives the tracker the standard game font." },
     }, 2 },
     { "Quest log and map", {
-        { "mapWindowEnabled", "Use Questing Gate's World Map (M)", "Turn off to open WoW's World Map with M and the minimap's map button. L still opens the Questing Gate Quest Log." },
+        { "questLog", "Use Questing Gate’s Quest Log (L)", "Leave off to keep the game’s own quest log." },
+        { "mapWindowEnabled", "Use Questing Gate's World Map (M)", "Turn off to open WoW's World Map with M and the minimap's map button." },
         { "nameplateIcons", "Mark quest targets above their heads", "Adds a quest mark beside the name of someone or something you need." },
         { "targetPortraitIcon", "Quest icon on the target portrait", "The same mark on your target's portrait." },
         { "gossipQuestIcons", "Quest icons in NPC chat", "Shows ! and ? next to quest names when you talk to an NPC." },
@@ -115,6 +115,7 @@ local LAYOUT = {
         { "minimapButton", "Show the Questing Gate minimap button", "Click to open the Quest Log. Right-click for settings. Drag to move it around the minimap." },
     }, 2 },
     { "Leveling guides", {
+        { "turnInRoute", "Optimize guide travel", "Order reachable, active quests by estimated travel distance in both leveling guides." },
         { "guideOn", "Turn on the text-only leveling guide", "Turns on the older guide opened with /qg guide. Open the guide with pictures using /qg book." },
         { "guidePanel", "Show the text guide window", "Shows the older guide in its own window while it is on." },
         { "guideTracker", "Show the current guide step in the tracker", "Shows one step from the active guide below your tracked quests. Click it to open that guide." },
@@ -137,9 +138,6 @@ local LAYOUT = {
         { "xpWarnings", "Level-up and low-level notes", "Notes when a turn-in will level you up, or a quest has gone low-level." },
         { "nextHub", "Where to quest next", "Suggests areas with quests your character can pick up and ranks them by estimated experience." },
         { "levelEstimate", "Estimate time to my next level", "Uses your recent experience gains to estimate time to the next level." },
-        { "turnInRoute", "Suggest an order for quest stops", "Orders your quest stops and turn-ins in the Quest Log and estimates travel time." },
-        { "routeArrow", "Point to the next turn-in route stop", "Shows an arrow to the next stop. Your own waypoint takes priority." },
-        { "routeFlights", "Suggest flights for the turn-in route", "Suggests a flight when it's faster and tells you when you may need to learn the flight path." },
         { "questChain", "Show quests before and after this one", "Shows related steps and a clickable quest chain map in quest details." },
         { "questChainTooltip", "Show related quests on hover", "Point at a quest in the Quest Log or tracker to see its chain." },
         { "chainRewardHint", "Show the final reward in a quest chain", "Shows a weapon or armor reward at the end of the chain when known." },
@@ -164,6 +162,7 @@ local LAYOUT = {
         { "townReminders", "Town and bag reminders", "Notes when bags are nearly full or repairs are due, and what to do on reaching a town." },
     }, 2 },
     { "Party and chat", {
+        { "partyQuestHistory", "Share completion for party quests", "With party progress and sync enabled, report completed or not started for quests in teammates' logs. No full history is sent." },
         { "mapPartyMarks", "Show my party on the map", "Shows your party members on the Quest Log map." },
         { "partyChat", "Post quest progress in party chat", "Posts when you accept, make progress on, or finish a quest while in a party." },
         { "partyShareStep", "Share my guide step with my party", "Other Questing Gate users in your party can see your step without a chat message." },
@@ -235,8 +234,8 @@ local LAYOUT = {
     }, 1 },
     { "Compatibility", {
         { "suppressQuestieUI", "Hide Questie's marks and tracker", "Hides those parts of Questie when both addons are installed." },
-        { "rareScannerLogMap", "Show RareScanner finds on the Quest Log map", "Shows RareScanner's rare creatures and treasures if RareScanner is installed." },
-        { "exportSocialDiary", "Share quest milestones with Social Diary", "Keeps up to 128 recent quest turn-ins on this character for the optional Social Diary adapter." },
+        { "rareScannerLogMap", "Show RareScanner finds on L and M", "Shows RareScanner's rare creatures and treasures if RareScanner is installed." },
+        { "exportSocialDiary", "Show recent turn-ins beside Social Diary", "Stores up to 128 turn-ins locally and shows recent ones alongside the journal." },
         { "compatHandBackSocial", "Let another addon handle invites and trades", "Hands duel, group invite, and trade responses back to the other addon." },
         { "dbmMapDisplay", "Show Deadly Boss Mods marks", "Shows Deadly Boss Mods marks on the Quest Log map when available." },
         { "muteQuestieMessages", "Mute other players' Questie chat", "Hides Questie's chat messages from other players." },
@@ -432,7 +431,7 @@ local PAGE_EXTRAS = {
     ["Sounds"] = {soundExtras=true},
     ["Performance"] = {perfExtras=true},
 }
-local QUICK_TRACKER = {"tracker", "trackerLocked", "foldInCombat", "trackerRouteLine"}
+local QUICK_TRACKER = {"tracker", "trackerLocked", "foldInCombat"}
 local LANDING = {name="General", keys=QUICK_TRACKER, luxury=true, hint=true, landing=true}
 local PAGE_BY_NAME = {}
 for _, group in ipairs(LAYOUT) do

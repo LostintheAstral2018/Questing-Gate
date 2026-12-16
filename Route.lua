@@ -37,7 +37,9 @@ local function guideActive()
 end
 
 function RT.Enabled()
-    return QG:Get("turnInRoute") and not guideActive() or false
+    -- Old standalone view stays dormant, including saved route waypoints.
+    -- GuideOrder owns routing now. Planner.Build remains available on demand.
+    return false
 end
 
 local function plainNum(v)
@@ -173,6 +175,36 @@ function RT.Player()
 end
 
 -- Run (or mount) speed in yards per second.
+-- Reorder only currently actionable stops supplied by the guide. Use
+-- world yards, keep different instances separate, and never replace an
+-- authored path with a longer one. A missing coordinate is a boundary.
+function RT.GuideOrder(candidates)
+    if #candidates < 2 or not QG:Get("turnInRoute") then return end
+    local start = RT.Player()
+    if not start then return end
+    local pts, original = {}, {}
+    for i, candidate in ipairs(candidates) do
+        if i > 12 then break end
+        local best, distance
+        for _, point in ipairs(candidate.points or {}) do
+            local p = RT.WorldOf(point.m or point.mapID, point.x, point.y)
+            if p and p.inst == start.inst then
+                local d = RT.Dist(start, p)
+                if not distance or d < distance then best, distance = p, d end
+            end
+        end
+        if not best then break end
+        pts[i], original[i] = best, i
+    end
+    if #pts < 2 then return end
+    local order = RT.Order(start, pts)
+    local before, after = RT.PathLength(start, pts, original), RT.PathLength(start, pts, order)
+    if before - after < 5 then order = original; after = before end
+    local result = {}
+    for i, j in ipairs(order) do result[i] = candidates[j].index end
+    return result, before, after
+end
+
 function RT.Speed()
     if GetUnitSpeed then
         local ok, cur, run = QG.SV(pcall(GetUnitSpeed, "player"))

@@ -746,6 +746,8 @@ local function onListButton(self)
     elseif self.kind == "quest" then
         if IsShiftKeyDown() then setTracked(self.questID, not isTracked(self.questID)); return end
         showDetails(self.questID)
+    elseif self.kind == "party-quests" and QG.PartyPlan then
+        QG.PartyPlan.Toggle()
     elseif self.kind == "planner-screen" and QG.Planner.ShowRecommendations then
         QG.Planner.ShowRecommendations()
     elseif self.kind == "packing-screen" and QG.Dungeons.ShowPackingList then
@@ -936,7 +938,7 @@ local function drawQuest(P, info, y, inner)
         b.tip = function(tt)
             QG.SafeTooltipSetText(tt, tipTitle, tr, tg, tb)
             if xpText then QG.SafeAddLine(tt, xpText, xpCol[1], xpCol[2], xpCol[3], true) end
-            if partyText then QG.SafeAddLine(tt, partyText, QG.Party.COLOR[1], QG.Party.COLOR[2], QG.Party.COLOR[3], true) end
+            if QG.Party and QG.Party.AddTooltip then QG.Party.AddTooltip(tt,id) end
             if isGray then
                 QG.SafeAddLine(tt, "Low-level quest: little or no experience.", QG.COLORS.trivial[1], QG.COLORS.trivial[2], QG.COLORS.trivial[3], true)
             end
@@ -981,8 +983,12 @@ local function drawGuideBook(P, y, inner)
 
     y = openScreenRow(P, y, inner, "Illustrated leveling guide", "guide-book")
     local visible = book.Visible(guide)
-    for offset = 0, math.min(4, n - i) do
-        local step = guide.steps[visible[i + offset]]
+    local preview = book.routePreview
+    local order = preview and preview.guide == guide and preview.visible == visible
+        and preview.order[1] == i and preview.order
+    for offset = 0, math.min(4, order and #order - 1 or n - i) do
+        local index = order and order[offset+1] or i + offset
+        local step = guide.steps[visible[index]]
         if step then
             local title, detail = book.StepText(step)
             if title == "Note" and detail then title = detail end
@@ -992,7 +998,7 @@ local function drawGuideBook(P, y, inner)
             label:SetWordWrap(true)
             label:SetPoint("TOPLEFT", GUTTER + 10, -y)
             label:SetWidth(inner - GUTTER - 18)
-            QG.SafeSetText(label, (offset == 0 and "Now: " or ((i + offset) .. ". ")) .. title)
+            QG.SafeSetText(label, (offset == 0 and "Now: " or (index .. ". ")) .. title)
             y = y + label:GetStringHeight() + 6
             P:rowEnd(y)
         end
@@ -1432,9 +1438,12 @@ refreshList = function()
         P:rowEnd(y)
     end
     -- 2.0.0-beta.34: where to quest next / time to level (not while searching)
+    if search == "" and not review and QG.PartyPlan and QG:Get("trackerPartyProgress")
+        and IsInGroup and IsInGroup() and not (IsInRaid and IsInRaid()) then
+        y = openScreenRow(P, y, inner, "Party quests", "party-quests")
+    end
     if search == "" and not review then y = drawPlanner(P, y, inner) end
     -- 2.0.0-beta.35: turn-in route
-    if search == "" and not review then y = drawRoute(P, y, inner) end
     if search == "" and not review then y = drawGuideBook(P, y, inner) end
     -- 2.0.0-beta.37: dungeon packing list
     wipe(dungeonRows)
@@ -3007,8 +3016,7 @@ local function buildUnsafe()
         esc:Show()
         if not self.openingQuest then
             pcall(function()
-                QG.LogMap:Here()
-                if current then QG.LogMap:Select(current) end
+                QG.LogMap:OpenLogZone()
             end)
             pcall(refreshList)
         end
@@ -3302,7 +3310,7 @@ local function hookBlizzOnShow()
             pcall(f.HookScript, f, "OnShow", function(self)
                 local function finish()
                     if QG._showGameMap or fromToggle or fromWorldMap or not self:IsShown() then return end
-                    if QG:OpenQuestLog() then dismissBlizz(self) end
+                    if QG:Get("questLog") and QG:OpenQuestLog() then dismissBlizz(self) end
                 end
                 if C_Timer and C_Timer.After then C_Timer.After(0, finish) else finish() end
             end)
@@ -3370,7 +3378,7 @@ local function hookToggleQuestLog()
     hookedToggle = true
     hooksecurefunc("ToggleQuestLog", function()
         fromToggle = true
-        local handled = QG:ToggleQuestLog()
+        local handled = QG:Get("questLog") and QG:ToggleQuestLog()
         if handled then dismissOpenedByToggleQuestLog() end
         local function finish()
             -- Some clients show the panel on the next frame.
@@ -3382,6 +3390,7 @@ local function hookToggleQuestLog()
     -- Some clients call OpenQuestLog/ShowQuestLog inside ToggleQuestLog.
     -- Defer those hooks so a single L press still toggles only once.
     local function afterNativeOpen(questID)
+        if not QG:Get("questLog") then return end
         if QG._showGameMap then dismissQuestLogSide(); return end
         local function finish()
             if QG._showGameMap or fromToggle or fromWorldMap then return end
@@ -3397,6 +3406,7 @@ local function hookToggleQuestLog()
     end
     if type(_G.QuestMapFrame_OpenToQuestDetails) == "function" then
         hooksecurefunc("QuestMapFrame_OpenToQuestDetails", function(questID)
+            if not QG:Get("questLog") then return end
             if not QG:OpenQuestLog(questID) then return end
             local function dismiss()
                 if not QG._showGameMap then dismissOpenedByToggleQuestLog() end

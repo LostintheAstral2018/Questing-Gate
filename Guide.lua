@@ -445,6 +445,24 @@ function GD.Current(r)
     end
     if p then p.cursor = i end
     if i > #steps then return #steps + 1, nil end
+    -- Keep the saved cursor at the earliest unfinished step. Only nearby
+    -- in-log tasks may move ahead of it, never travel, pickups or gates.
+    local route = QG.Route
+    if QG:Get("turnInRoute") and route and route.GuideOrder then
+        local candidates = {}
+        for j=i, math.min(i+11, #steps) do
+            local step = steps[j]
+            if step.k ~= "C" and step.k ~= "T" then break end
+            if GD.Applies(step) and not GD.Done(step,r,j) then
+                if not inLog(step.q) or (step.k=="T" and not ready(step.q)) then break end
+                local point = step.k=="C" and step.m and GD.Camp(step) or GD.Target(step)
+                if not point then break end
+                candidates[#candidates+1] = {index=j, points={point}}
+            end
+        end
+        local order = route.GuideOrder(candidates)
+        if order then i = order[1] end
+    end
     return i, steps[i]
 end
 
@@ -676,7 +694,7 @@ function GD.Next()
     elseif not GD.Done(s, r, i) then
         p.manual[i] = true                  -- you skipped it
     end
-    p.cursor = i + 1
+    if i <= p.cursor then p.cursor = i + 1 end
     GD.Refresh()
     return i
 end

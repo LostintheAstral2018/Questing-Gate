@@ -90,6 +90,16 @@ Minimap.mask = "stock-mask"
 Minimap.level = 9
 MinimapBorder = CreateFrame("Texture")
 MinimapBorder.alpha = 0.8
+MinimapCompassTextureUnderlay = CreateFrame("Texture")
+MinimapCompassTextureUnderlay.alpha = 0.6
+MinimapCluster = { UpdateMinimapConfig = function()
+    MinimapCompassTextureUnderlay.alpha = 1
+    Minimap.mask = "native-reset"
+end }
+hooksecurefunc = function(obj,key,post)
+    local old = obj[key]
+    obj[key] = function(...) old(...);post(...) end
+end
 local zoom = CreateFrame("Button", nil, Minimap)
 zoom:SetSize(24, 24)
 zoom:SetPoint("CENTER", Minimap, "RIGHT", -20, 10)
@@ -135,6 +145,9 @@ local function ringOnTop() return ring.strata == Minimap.strata and ring.level =
 check(ringOnTop() and ring.shown and not ring.mouse, "ring starts above the native map without capturing clicks")
 check(zoom.level > ring.level and skin.zoom.oin.level > zoom.level, "native zoom and its artwork start above the ring")
 check(Minimap.mask == "media/mm_mask" and MinimapBorder.alpha == 0, "custom mask and border applied")
+check(MinimapCompassTextureUnderlay.alpha==0, "rotating underlay hidden without a click")
+MinimapCluster:UpdateMinimapConfig()
+check(Minimap.mask=="media/mm_mask" and MinimapCompassTextureUnderlay.alpha==0,"native reset repaired before first click")
 Minimap.scripts.OnMouseUp(Minimap, "LeftButton")
 tick()
 flush()

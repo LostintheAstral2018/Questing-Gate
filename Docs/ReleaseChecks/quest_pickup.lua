@@ -24,7 +24,12 @@ local function fixture()
     q.ShouldDeclineShare=function() return s.decline end
     q.DeclineShare=function() s.declined=true end
     _G.Enum={GossipOptionRecFlags={QuestLabelPrepend=1},QuestFrequency={Daily=2,Weekly=3}}
-    _G.bit={band=function(a,b) return a & b end}
+    _G.bit={band=function(a,b) local result,place=0,1
+        while a>0 and b>0 do
+            if a%2==1 and b%2==1 then result=result+place end
+            a,b,place=math.floor(a/2),math.floor(b/2),place*2
+        end
+        return result end}
     _G.C_Timer={After=function(d,fn) s.timers[#s.timers+1]=fn end}
     _G.C_QuestLog={IsOnQuest=function() return s.onQuest end,IsRepeatableQuest=function() return s.repeatable end,
         IsQuestTrivial=function() return s.trivial end}
@@ -90,7 +95,12 @@ local function fixture()
     return s, q
 end
 
-local s=fixture();s:open();check(s.sent==0,'accept waits for native quest window setup');s:flush();check(s.accepted==1,'ordinary offer accepted after native setup')
+local s=fixture()
+s:fire('QUEST_DETAIL',0)
+for i=1,5 do local fn=table.remove(s.timers,1); if fn then fn() end end
+s.detail=true;s.ready=true;s:flush()
+check(s.accepted==1 and s.sent==1,'late offer succeeds once after five unready reads')
+s=fixture();s:open();check(s.sent==0,'accept waits for native quest window setup');s:flush();check(s.accepted==1,'ordinary offer accepted after native setup')
 s=fixture();s.offers={{questID=101}};s.openOnSelect=true;s:fire('GOSSIP_SHOW');check(s.selected==0,'gossip selection waits for native gossip setup');s.gossip=true;s:flush();check(s.selected==1 and s.accepted==1,'gossip-to-offer transition completes without nested premature accept')
 s=fixture();s.offers={{questID=101}};s.openOnSelect=true;s:fire('GOSSIP_SHOW')
 -- The original GOSSIP_SHOW native handler is still running. Opening its
@@ -197,7 +207,7 @@ check(not s.completeRequests,"confirmed manual turn-in cancels pending progress 
 s=fixture();s.detail=false;s:fire("QUEST_DETAIL",0)
 local checks=0
 while #s.timers>0 and checks<8 do advanceOneCheck(s);checks=checks+1 end
-check(checks==5 and #s.timers==0 and s.sent==0,"a window that never opens stops the readiness checks")
+check(checks==8 and #s.timers==0 and s.sent==0,"a window that never opens stops the readiness checks")
 
 local q
 s, q = fixture()

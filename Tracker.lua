@@ -37,6 +37,16 @@ local function layoutVisibleItems()
     end
     QG:LayoutItemButtons(visible)
 end
+function QG.TrackerScrollTarget(stops, offset, delta, height)
+    local target
+    for _, y in ipairs(stops or {}) do
+        if delta < 0 and y > offset + 1 then target = y; break end
+        if delta > 0 and y < offset - 1 then target = y end
+    end
+    local step = math.max(42, height - 24)
+    if delta < 0 then return math.min(target or offset + 42, offset + step) end
+    return math.max(target or 0, offset - step)
+end
 local function setTrackerScroll(value)
     if not tracker or not tracker.scroll or scrollLocked() then return end
     local sf = tracker.scroll
@@ -71,6 +81,7 @@ local function FS(font)
     end
     QG.EnsureFont(f, font)
     f:ClearAllPoints()
+    f:SetWidth(0)
     QG.SafeSetText(f, "")
     f:SetJustifyH("LEFT"); f:SetTextColor(1, 1, 1, 1); f:SetAlpha(1)
     if f.SetWordWrap then f:SetWordWrap(true) end
@@ -162,6 +173,18 @@ local function PROGRESS(width)
     return bar
 end
 
+local function foldedZones()
+    local state = QuestingGateCharDB.tracker
+    if type(state.zones) ~= "table" then state.zones = {} end
+    return state.zones
+end
+function QG.ToggleTrackerZone(zone)
+    if type(zone) ~= "string" or zone == "" then return end
+    local folds = foldedZones()
+    folds[zone] = not folds[zone] or nil
+    QG:RefreshTracker()
+end
+
 local function BTN()
     used.btn = used.btn + 1
     local b = pools.btn[used.btn]
@@ -175,6 +198,10 @@ local function BTN()
         b:SetScript("OnDragStart", function() tracker:GetScript("OnDragStart")(tracker) end)
         b:SetScript("OnDragStop", function() tracker:GetScript("OnDragStop")(tracker) end)
         b:SetScript("OnClick", function(self, button)
+            if self.zoneKey then
+                if button == "LeftButton" then QG.ToggleTrackerZone(self.zoneKey) end
+                return
+            end
             if button == "RightButton" then
                 if IsShiftKeyDown() and self.questID and QG.TomTom and QG.TomTom.Send then
                     QG.TomTom.Send(self.questID)
@@ -195,7 +222,7 @@ local function BTN()
             if QG.OpenQuestLog then return QG:OpenQuestLog(id) end
         end)
         b:SetScript("OnEnter", function(self)
-            if not QG:Get("trackerTooltip") or not self.questID then return end
+            if not self.questID or not (QG:Get("trackerTooltip") or QG:Get("trackerPartyProgress")) then return end
             local id = self.questID
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             local title = (QG.QuestTitle and QG.QuestTitle(id)) or ("Quest " .. id)
@@ -221,13 +248,14 @@ local function BTN()
                 local m, s = math.floor(sec / 60), sec % 60
                 QG.SafeAddLine(GameTooltip, "Time left: " .. string.format("%d:%02d", m, s), GOLD[1], GOLD[2], GOLD[3])
             end
+            if QG.Party and QG.Party.AddTooltip then QG.Party.AddTooltip(GameTooltip,id) end
             if QG.Chain then QG.Chain.AddToTooltip(GameTooltip, id) end
             GameTooltip:Show()
         end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         pools.btn[used.btn] = b
     end
-    b.questID = nil
+    b.questID, b.zoneKey = nil, nil
     b:ClearAllPoints(); b:Show()
     return b
 end
@@ -674,19 +702,32 @@ local function refresh()
     end
     local progressQuest = meterQuest(groups, QG._activeQuest, objectivesFor, QG.QuestIsComplete)
     local itemList = {}
-    local y, shown = 0, 0
+    local y, shown, headers = 0, 0, 0
+    local folds = foldedZones()
+    local stops = {0}
+    tracker.scrollStops = stops
     for gi, group in ipairs(groups) do
         if shown >= MAX_SHOWN then break end
         if group.zone ~= "" then
             if gi > 1 then y = y + 4 end
-            local zoneX = math.max(ZONE_INDENT, 25)
+            stops[#stops+1] = y
+            headers = headers + 1
+            local zoneX = math.max(ZONE_INDENT, 45)
             local heading = FS("QGFontSection")
             heading:SetTextColor(GOLD_TEXT[1], GOLD_TEXT[2], GOLD_TEXT[3])
             heading:SetPoint("TOPLEFT", zoneX, -y - 4)
             local zoneTextWidth = math.max(1, inner - zoneX - 25)
             if QG.Ellipsize then QG.Ellipsize(heading, group.zone, zoneTextWidth)
             else QG.SafeSetText(heading, group.zone); heading:SetWidth(zoneTextWidth); heading:SetWordWrap(false) end
-            local zoneH = math.max(17, heading:GetStringHeight()) + 8
+            local zoneH = math.max(20, heading:GetStringHeight()) + 8
+            local toggle = BTN()
+            toggle.zoneKey = group.zone
+            toggle:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -y)
+            toggle:SetSize(inner, zoneH)
+            local sign = FS("QGFontSection")
+            sign:SetTextColor(GOLD_TEXT[1], GOLD_TEXT[2], GOLD_TEXT[3])
+            sign:SetPoint("CENTER", toggle, "LEFT", 32, 0)
+            QG.SafeSetText(sign, folds[group.zone] and "+" or "-")
             local plate = TEX(1)
             plate:SetTexture(QG.MEDIA .. "tracker_zone_plate")
             QG.SafeSetDrawLayer(plate, "BACKGROUND", 0)
@@ -708,7 +749,7 @@ local function refresh()
             rule:SetPoint("TOPLEFT", 0, -y - zoneH + 3)
             y = y + zoneH + 6
         end
-        for _, questID in ipairs(group.quests) do
+        for _, questID in ipairs(folds[group.zone] and {} or group.quests) do
             if shown >= MAX_SHOWN then break end
             shown = shown + 1
             if shown == 1 then topQuest = questID end
@@ -716,12 +757,15 @@ local function refresh()
             local logIndex = info.logIndex
             local complete = QG.QuestIsComplete(questID)
             local top = y
+            stops[#stops+1] = top
 
             -- status icon in the gutter (frameless 20px HD glyph)
             local icon = TEX(TRACK_ICON)
             icon:SetPoint("TOPLEFT", -2, -y)
             if complete then
-                icon:SetTexture(QG.MEDIA .. "qicon_complete")
+                if not (QG.NativeArt and QG.NativeArt.Set(icon, "turnin")) then
+                    icon:SetTexture(QG.MEDIA .. "qicon_complete")
+                end
             else
                 icon:SetTexture(QG.MEDIA .. "q_progress")
             end
@@ -744,16 +788,16 @@ local function refresh()
             local t = FS("QGFontQuest")
             QG.SafeSetText(t, (level and level > 0 and ("[" .. level .. "] ") or "") .. title)
             t:SetTextColor(difficultyColor(info.difficultyLevel or level))
-            local titleWidth = inner - GUTTER - reserve - (tagIcon and 20 or 0)
+            local titleWidth = math.max(1, inner - GUTTER - reserve - (tagIcon and 20 or 0))
+            t:SetWordWrap(true)
             t:SetPoint("TOPLEFT", GUTTER, -y); t:SetWidth(titleWidth)
             if tagIcon then
                 local ti = TEX(16)
                 if setIcon(ti, tagIcon) then ti:SetPoint("TOPRIGHT", content, "TOPRIGHT", -reserve, -y + 1) else ti:Hide() end
             end
-            -- Vertically centre the 20px frameless glyph on the title line.
+            -- Align with the first line, including wrapped titles.
             local th = (t.GetStringHeight and t:GetStringHeight()) or 14
-            local dy = math.floor((th - TRACK_ICON) / 2 + 0.5)
-            icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", -2, -y - dy)
+            icon:ClearAllPoints(); icon:SetPoint("TOPLEFT", 0, -y)
             y = y + math.max(th, TRACK_ICON) + TITLE_GAP
 
             -- 2.0.0-beta.32: quest experience and level-up / low-level note.
@@ -861,7 +905,9 @@ local function refresh()
                         if QG.IsSecret and QG.IsSecret(kind) then kind = nil end
                         if kind == "item" then
                             local icon = TEX(14)
-                            icon:SetTexture(QG.MEDIA .. "qicon_loot")
+                            if not (QG.NativeArt and QG.NativeArt.Set(icon,"spawn",nil,"loot")) then
+                                icon:SetTexture(QG.MEDIA .. "qicon_loot")
+                            end
                             icon:SetPoint("TOPLEFT", content, "TOPLEFT", MARK_X, -y)
                         else
                             local dash = FS("QGFontObjective")
@@ -872,7 +918,7 @@ local function refresh()
                             dash:SetPoint("TOPLEFT", content, "TOPLEFT", MARK_X, -y)
                         end
                     end
-                    y = y + o:GetStringHeight() + OBJ_SPACING
+                    y = y + math.max(14, o:GetStringHeight()) + OBJ_SPACING
                     if not meterAdded and not obj.finished and questID == progressQuest then
                         local value, total = objectiveProgress(obj)
                         local width = inner - OBJ_INDENT - reserve - 4
@@ -892,8 +938,8 @@ local function refresh()
             b.questID = questID
             b.qgLevel = level or 0
             b.qgTime = timeLeft or 0
-            b:SetPoint("TOPLEFT", content, "TOPLEFT", -4, -top + 2)
-            b:SetSize(inner + 8, (y - top) + 2)
+            b:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -top)
+            b:SetSize(math.max(1, inner - reserve), y - top)
             y = y + QUEST_GAP
         end
     end
@@ -915,6 +961,7 @@ local function refresh()
     else
         tracker.nextHub = nil
     end
+    stops[#stops+1] = y
     -- 2.0.5: leveling route step (click: show the route panel)
     local guideLine, guideNote
     if QG.Guide and QG.Guide.TrackerLine then
@@ -1223,7 +1270,7 @@ local function refresh()
         QG._trackerTopQuest = topQuest
         if not QG._activeQuest then QG:Fire("ACTIVE_QUEST_CHANGED", topQuest) end
     end
-    if shown == 0 then QG:LayoutItemButtons({}); tracker:Hide(); return end
+    if shown == 0 and headers == 0 then QG:LayoutItemButtons({}); tracker:Hide(); return end
     content:SetHeight(math.max(y, 1))
     local scale = tracker:GetEffectiveScale() / UIParent:GetEffectiveScale()
     local limit = math.max(150, math.min(680, UIParent:GetHeight() * 0.72 / scale))
@@ -1444,6 +1491,7 @@ local function build()
     sf:SetPoint("TOPLEFT", 14, -12)
     sf:SetPoint("BOTTOMRIGHT", -29, 12)
     tracker.scroll = sf
+    if QG.LitaScrollBar then QG:LitaScrollBar(sf) end
     QG.trackerItemAnchor = sf
     content = CreateFrame("Frame", nil, sf)
     QG.trackerContent = content
@@ -1451,7 +1499,9 @@ local function build()
     sf:SetScrollChild(content)
     sf:EnableMouseWheel(true)
     sf:SetScript("OnMouseWheel", function(self, delta)
-        setTrackerScroll(self:GetVerticalScroll() - delta * 42)
+        local offset = self:GetVerticalScroll()
+        local nextRow = QG.TrackerScrollTarget(tracker.scrollStops, offset, delta, self:GetHeight())
+        setTrackerScroll(nextRow)
     end)
     local templateVerticalScroll = sf:GetScript("OnVerticalScroll")
     sf:SetScript("OnVerticalScroll", function(self, offset)

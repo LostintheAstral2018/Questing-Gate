@@ -4,3 +4,4 @@ ignore:
   - .github
   - builds
   - README.md
+  - Docs/ReleaseChecks

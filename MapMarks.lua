@@ -25,9 +25,6 @@ MM.TOGGLES = {
     { key = "mapTurnInIcons",     label = "Turn-ins" },
     { key = "mapObjectiveSpawns", label = "Objectives" },
     { key = "rareScannerLogMap",  label = "RareScanner" },
-    { key = "routeNumbers",       label = "Route numbers",
-        get = function() return QG.Route and QG.Route.Enabled() and QG.Route.view or false end,
-        set = function(v) if QG.Route and QG.Route.SetView then QG.Route.SetView(v) end end },
     { key = "mapPartyMarks",      label = "Party" },
     { key = "mapDungeonMarks",    label = "Dungeon entrances" },
     { key = "mapShowTrivial",     label = "Low-level quests" },
@@ -46,11 +43,6 @@ MM.LEGEND = {
     { text = "Objective: collect", draw = function(t) return QG.NativeArt and QG.NativeArt.Set(t, "spawn", nil, "loot") end },
     { text = "Objective: use or click", draw = function(t) return QG.NativeArt and QG.NativeArt.Set(t, "spawn", nil, "interact") end },
     { text = "Objective: talk to", draw = function(t) return QG.NativeArt and QG.NativeArt.Set(t, "spawn", nil, "talk") end },
-    { text = "Route stop, in order", draw = function(t, fs)
-        t:SetTexture(QG.MEDIA .. "glow_round"); t:SetTexCoord(0, 1, 0, 1); t:SetVertexColor(0, 0, 0, 0.9)
-        if fs then QG.SafeSetText(fs, "1"); fs:Show() end
-        return "route"
-    end },
     { text = "Party member", draw = function(t)
         t:SetTexture(QG.MEDIA .. "party_mark"); t:SetTexCoord(0, 1, 0, 1); return "party"
     end },

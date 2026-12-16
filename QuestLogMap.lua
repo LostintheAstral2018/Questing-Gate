@@ -71,7 +71,9 @@ end
 local PIN_CELL = { turnin = 0, available = 1, objective = 0 }
 M.pinNumber = {}
 local function stylePin(p, kind, sel, num)
-    if kind == "objective" then
+    if QG.NativeArt and QG.NativeArt.Set and QG.NativeArt.Set(p.icon, kind == "objective" and "numbered" or kind) then
+        -- Use the same client art while QuestieDB is still loading.
+    elseif kind == "objective" then
         p.icon:SetTexture(QG.MEDIA .. "q_progress")
         p.icon:SetTexCoord(0, 1, 0, 1)
     else
@@ -437,6 +439,7 @@ end
 
 function M:SetMap(id, fromHistory, retryAttempt)
     if not box or not id then return end
+    self.mapRevision = (self.mapRevision or 0) + 1
     local changedMap = id ~= mapID
     if not fromHistory or changedMap then
         pendingPlayerMap = nil
@@ -537,6 +540,17 @@ function M:SetMap(id, fromHistory, retryAttempt)
     art:Show()
     self:RefreshPins(); updateArrow()
     QG:Fire("LOG_MAP_CHANGED", mapID)
+    if C_Timer and C_Timer.After then
+        local rev, host, focus = self.mapRevision, self.host, selectedQuest
+        C_Timer.After(0, function()
+            if rev ~= self.mapRevision or host ~= self.host or focus ~= selectedQuest
+                or not artReady or not QG.MapCanvasShown() then return end
+            self:SyncPinLayers()
+            self:RefreshPins(true)
+            if QG.MapIcons and QG.MapIcons.RefreshLog then QG.MapIcons:RefreshLog(true) end
+            if QG.Compat and QG.Compat.RequestRareRefresh then QG.Compat:RequestRareRefresh(true) end
+        end)
+    end
 end
 
 function M:Back()
@@ -546,13 +560,45 @@ function M:Back()
     if prev then self:SetMap(prev, true) end
 end
 
+function M:QuestZone(id)
+    if not id then return end
+    local ok, zone = pcall(GetQuestUiMapID, id, true)
+    if not ok and GetQuestUiMapID then ok, zone = pcall(GetQuestUiMapID, id) end
+    if QG.Plain then zone = QG.Plain(zone) end
+    if ok and type(zone) == "number" and zone > 0 then return zone end
+    if C_QuestLog and C_QuestLog.GetNextWaypoint then
+        ok, zone = pcall(C_QuestLog.GetNextWaypoint, id)
+        if QG.Plain then zone = QG.Plain(zone) end
+        if ok and type(zone) == "number" and zone > 0 then return zone end
+    end
+end
+
+-- Ignore stale first-open work after navigation, rehosting or closure.
+function M:OpenLogZone()
+    local id = QG.MapIcons and QG.MapIcons.ActiveMapQuest and QG.MapIcons.ActiveMapQuest()
+        or QG._activeQuest
+    selectedQuest = id
+    local zone = self:QuestZone(id)
+    if zone then self:SetMap(zone) else self:Here() end
+    if not zone and id and C_Timer and C_Timer.After then
+        local rev = self.mapRevision
+        for _, delay in ipairs({0.15, 0.65}) do
+            C_Timer.After(delay, function()
+                if self.host == "map" or selectedQuest ~= id or self.mapRevision ~= rev or not QG.MapCanvasShown() then return end
+                local ready = self:QuestZone(id)
+                if ready then self:SetMap(ready) end
+            end)
+        end
+    end
+end
+
 function M:ShowQuest(questID, keepMap)
     if questID then clearUnavailableReturn() end
     selectedQuest = questID
     if keepMap and mapID then self:RefreshPins(); return end
     -- In-log quests: the game knows the map. Available quests (not in the
     -- log) have no GetQuestUiMapID; use the giver's spawn from our DB.
-    local m = questID and GetQuestUiMapID and select(2, pcall(GetQuestUiMapID, questID))
+    local m = self:QuestZone(questID)
     if (type(m) ~= "number" or m <= 0) and questID and QG.Data and QG.Data.QuestGiverSpot
         and QG.Data.IsAvailable and QG.Data.IsAvailable(questID, true) then
         local g = QG.Data.QuestGiverSpot(questID)

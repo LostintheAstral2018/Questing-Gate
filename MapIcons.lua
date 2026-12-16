@@ -289,7 +289,7 @@ local function applyLook(p, baseW, baseH, fadeMul)
         -- A leftover per-quest tint would muddy the swords and bags.
         local src = p._qgNativeSrc
         local ours = type(src) == "string" and src:find("ours:", 1, true)
-        if ours then
+        if ours or (type(src) == "string" and src:find("portrait:",1,true)) then
             p.icon:SetVertexColor(1, 1, 1, 1)
         elseif p._qgKind == "spawn" and QG:Get("mapPinPerQuestColor") and QG.PinColorForQuest then
             local qr, qg, qb = QG.PinColorForQuest(p.qgQuest or (p.qgEntry and p.qgEntry.questId))

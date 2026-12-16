@@ -98,8 +98,10 @@ local function waitForInteraction(firstDelay, check, act, stopped)
         local ready, detail = check()
         if ready then
             act(detail)
-        elseif ready == nil and attempts < 5 then
-            QG.SafeAfter(0.10, poll)
+        elseif ready == nil and attempts < 8 then
+            -- Allow late panel data after a hitch. Recheck identity and
+            -- cancellation every time. Never repeat an action.
+            QG.SafeAfter(attempts < 5 and 0.10 or 0.20, poll)
         else
             stopped(detail)
         end

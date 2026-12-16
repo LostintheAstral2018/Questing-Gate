@@ -358,19 +358,49 @@ function GV.Adapt(levelHint)
         if facts[q] == nil then facts[q] = call(data.GetQuest, q) or false end
         return facts[q] or nil
     end
+    -- Use a single membership snapshot instead of asking the client about
+    -- every quest in a level 1-60 book during each NPC transaction.
+    local members
+    if QG.QuestLogIds then
+        local ids = QG.QuestLogIds()
+        if ids and #ids > 0 then
+            members = {}
+            for _, id in ipairs(ids) do members[id] = true end
+        end
+    end
+    local candidates, seen = {}, {}
+    local optimize = QG:Get("turnInRoute") and QG.Route and QG.Route.GuideOrder
+    GV.routePreview = nil
     -- Keep unfinished quests already in the log, even if now below our level.
     for i, j in ipairs(vis) do
         if j > lastStep then break end
         local step = g.steps[j]
         if step.q then
             if step.k == "A" and not first[step.q] then first[step.q] = i end
-            if not active and (step.k == "T" or step.k == "C") and not skipped[j]
+            if (not active or (optimize and #candidates < 12)) and (step.k == "T" or step.k == "C") and not skipped[j]
+                and (not members or members[step.q]) and not seen[step.q]
                 and inLog(step.q) and completion(step.q) == false then
                 local ready = GV.Ready(step.q)
                 if (step.k == "T" and ready) or (step.k == "C" and not ready) then
-                    active = i
+                    active = active or i
+                    if optimize and #candidates < 12 then
+                        seen[step.q] = true
+                        -- Do not expand hundreds of database spawns just to score a stop.
+                        local points = GF.Points(step)
+                        if #points == 0 or (QG:Get("guideHardcore") and step.hx and step.hy) then
+                            points = GV.StepPoints(step)
+                        end
+                        candidates[#candidates+1] = {index=i, points=points}
+                    end
                 end
             end
+        end
+    end
+    if optimize then
+        local order = optimize(candidates)
+        if order then
+            active = order[1]
+            GV.routePreview = {guide=g, visible=vis, order=order}
         end
     end
     local function resolve(q, seen)
@@ -1687,7 +1717,7 @@ QG:RegisterEvent("UI_SCALE_CHANGED", GV.Paint)
 QG:On("TEXT_SCALED", GV.Paint)
 QG:On("MY_GUIDES_CHANGED", GV.Paint)
 QG:On("SETTING_CHANGED", function(key)
-    if key == "guideHardcore" or key == "guideDungeons" or key == "*" then
+    if key == "guideHardcore" or key == "guideDungeons" or key == "turnInRoute" or key == "*" then
         GV.eligibilityVersion = (GV.eligibilityVersion or 0) + 1
         local c = cdb()
         if c and c.active then GV.Adapt(); GV.Advance(); GV.Refresh() end
@@ -1708,11 +1738,15 @@ end
 local function onChange(levelHint, forceSuggestions, refresh)
     local c = cdb()
     if not (c and c.active) then return end
-    GV.UpdateSuggestions(forceSuggestions)
+    -- Suggestions are only visible in the reader. Avoid rebuilding the
+    -- full recommendation list behind a closed book at every quest update.
+    if win and win:IsShown() then GV.UpdateSuggestions(false) end
     -- Loot changes current objective counts without changing which quests
     -- are in the log. Advance the current step without rescanning the route.
     local membership = questMembership()
-    if levelHint or forceSuggestions or refresh or not membership or membership ~= lastQuestMembership then
+    local _, _, current = GV.Index()
+    if levelHint or forceSuggestions or refresh or not membership or membership ~= lastQuestMembership
+        or (current and current.k == "C" and GV.Done(current)) then
         GV.Adapt(levelHint)
     end
     lastQuestMembership = membership
@@ -1773,7 +1807,7 @@ end)
 -- one short hello, once per account
 QG:RegisterEvent("PLAYER_LOGIN", function()
     local db = rawget(_G, "QuestingGateDB")
-    if type(db) == "table" and not db.guideBookHello then
+    if QG:Get("welcome") and type(db) == "table" and not db.guideBookHello then
         db.guideBookHello = true
         if QG.Print then QG:Print("illustrated leveling guides for WoW Forever. Type /qg book.") end
     end

@@ -1,3 +1,15 @@
+# Questing Gate 2.1.27-beta.29
+
+- Click a full tracker heading such as Cooking or Stormwind City to fold just that section. Each character remembers the folded headings. Mouse-wheel scrolling follows rows. Dragging and saved placement are unchanged.
+- Hover a quest on the tracker or in L to compare your party. Open Party quests in L or type /qg party quests for the combined list. Enable party progress and sync on both clients. Completion sharing is a separate opt-in for quests in current party logs. Not started means the reporting character has neither an active entry nor a completion flag. Abandoned or reset quests can also meet that definition. Missing reports show Unknown.
+- New characters start with optional features off. Use /qg setup to select a character profile, or Later to resume after login. Existing settings remain in place until you choose to save. Use /qg for individual controls.
+- L resolves the focused zone on opening and refreshes after layout. Both maps refresh RareScanner markers and use their texture coordinates. Client quest art and objective portraits have local fallbacks. The minimap skin follows native compass and mask changes.
+- Optimize guide travel now lives under Leveling guides. It compares up to 12 actionable stops using world distance. Terrain and combat time are outside that estimate. The separate turn-in route is retired.
+- Quest updates share a delayed redraw. NPC windows have more time to become ready without repeating a command.
+- Enable the Social Diary option to show local turn-ins alongside its journal. The companion reads Questing Gate records only and does not import into Social Diary history.
+
+Offline checks cover simulated behavior. Please verify the changes on WoW Forever 1.60.1 with QuestieDB, including first opens, party sharing, and repeated NPC interactions.
+
 # Questing Gate 2.1.27
 
 - Minimap quest pins return after the map briefly hides. The gold trim follows the minimap if the game changes how controls are stacked.

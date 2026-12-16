@@ -2,7 +2,7 @@
 ## Title: |cffD4AF37Questing Gate|r
 ## Notes: Quest maps, a clear tracker and leveling guides for WoW Forever. Requires QuestieDB.
 ## Author: Scott Hinojosa
-## Version: 2.1.27
+## Version: 2.1.27-beta.29
 ## Category: Quests
 ## IconTexture: Interface\AddOns\QuestingGate\media\crest
 ## OptionalDeps: QuestieDB, TomTom, social_diary, RareScanner, Bagnon, DBM, HereBeDragons
@@ -101,3 +101,4 @@ GuideFormat.lua
 GuideData.lua
 GuideRaceData.lua
 GuideViewer.lua
+Setup.lua
